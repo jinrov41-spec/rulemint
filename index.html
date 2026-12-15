@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <title>RuleMint — AI Agent Security Auditor, Token Profiler &amp; Compiler</title>
+  <meta name="description" content="Zero-egress, browser-local AI coding agent security auditor, MCP token-bloat profiler, and cross-agent rule compiler for Claude Code, Cursor, Codex, and Copilot.">
+  <meta property="og:title" content="RuleMint — AI Agent Security Auditor &amp; Token-Bloat Compiler">
+  <meta property="og:description" content="Audit CLAUDE.md, AGENTS.md, .cursor/rules, SKILL.md, and mcp.json locally with CSP connect-src 'none'.">
+  <meta property="og:image" content="./og-card.svg">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="RuleMint home">
+        <svg class="brand-icon" width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect x="1" y="1" width="30" height="30" rx="8" fill="#09090b" stroke="#27272a" stroke-width="1.5"/>
+          <path d="M11 8.5H20.5L24.5 12.5V19.5L17 24.5L9.5 19.5V12.5L11 8.5Z" fill="#042f21" stroke="#10b981" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M13 15.8L15.4 18.2L20.4 13.1" stroke="#34d399" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="11.5" cy="11.5" r="1.1" fill="#34d399"/>
+        </svg>
+        <span class="brand-name">RuleMint</span>
+      </a>
+
+      <nav class="main-nav" aria-label="Primary navigation">
+        <a href="#studio" data-i18n="navStudio">Workbench</a>
+        <a href="#capabilities" data-i18n="navCaps">Capabilities</a>
+        <a href="#pricing" data-i18n="navPricing">Pricing</a>
+        <a href="#faq" data-i18n="navFaq">FAQ</a>
+      </nav>
+
+      <div class="header-actions">
+        <div class="seg-control" role="group" aria-label="Language switch">
+          <button type="button" id="langEnBtn" class="seg-btn" aria-pressed="true">EN</button>
+          <button type="button" id="langKoBtn" class="seg-btn" aria-pressed="false">한국어</button>
+        </div>
+        <a class="icon-link" href="https://github.com/jinrov41-spec/rulemint" target="_blank" rel="noopener noreferrer" aria-label="RuleMint GitHub repository">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 1.5C6.2 1.5 1.5 6.2 1.5 12c0 4.6 3 8.5 7.2 9.9.5.1.7-.2.7-.5v-1.8c-2.9.6-3.5-1.2-3.5-1.2-.5-1.2-1.2-1.5-1.2-1.5-1-.7.1-.7.1-.7 1.1.1 1.7 1.1 1.7 1.1 1 1.7 2.6 1.2 3.2.9.1-.7.4-1.2.7-1.5-2.3-.3-4.8-1.2-4.8-5.2 0-1.1.4-2.1 1.1-2.8-.1-.3-.5-1.3.1-2.8 0 0 .9-.3 2.9 1.1.9-.2 1.8-.4 2.7-.4s1.8.1 2.7.4c2-1.4 2.9-1.1 2.9-1.1.6 1.5.2 2.5.1 2.8.7.7 1.1 1.7 1.1 2.8 0 4-2.5 4.9-4.8 5.2.4.3.7 1 .7 2v2.9c0 .3.2.6.7.5 4.2-1.4 7.2-5.3 7.2-9.9 0-5.8-4.7-10.5-10.5-10.5Z"/>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero-band">
+      <div class="container hero">
+        <div class="hero-pill">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span data-i18n="heroEyebrow">Zero-egress static engine · CSP connect-src 'none'</span>
+        </div>
+        <h1 data-i18n="heroTitle">Harden AI agent rules &amp; cut MCP context bloat before your next turn.</h1>
+        <p class="hero-sub" data-i18n="heroSub">
+          Static security &amp; token auditor for CLAUDE.md, AGENTS.md, .cursor/rules, SKILL.md, and mcp.json. Runs strictly inside browser memory—zero uploads, zero telemetry.
+        </p>
+
+        <div class="hero-cta-row">
+          <a class="btn btn-primary" href="#studio" data-i18n="ctaTryFree">Open Workbench</a>
+          <a class="btn btn-outline" href="#pricing" data-i18n="ctaGetPro">Pro &amp; Team Kits</a>
+          <div class="cli-snippet" role="group" aria-label="CLI quick command">
+            <code>node cli/bin/rulemint.mjs scan .</code>
+            <button type="button" id="copyCliBtn" class="btn-ghost-xs" data-i18n="copyLabel">Copy</button>
+          </div>
+        </div>
+
+        <dl class="metric-strip">
+          <div>
+            <dt data-i18n="m1Label">Deterministic Rules</dt>
+            <dd>24 <span class="muted" data-i18n="m1Sub">12 Sec · 6 Tok · 6 Drift</span></dd>
+          </div>
+          <div>
+            <dt data-i18n="m2Label">Synced Targets</dt>
+            <dd>6 <span class="muted">Claude · Cursor · Codex · Copilot</span></dd>
+          </div>
+          <div>
+            <dt data-i18n="m3Label">Runtime Deps</dt>
+            <dd>0 <span class="muted">Pure Node 18+ ESM</span></dd>
+          </div>
+          <div>
+            <dt data-i18n="m4Label">Network Egress</dt>
+            <dd>0 B <span class="muted">CSP connect-src 'none'</span></dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section id="studio" class="workbench-section container" aria-labelledby="studioHeading">
+      <div class="section-header-row">
+        <div>
+          <h2 id="studioHeading" data-i18n="studioTitle">RuleMint Local Workbench</h2>
+          <p class="muted" data-i18n="studioSub">Select a sample, drop local config files, or edit directly. Diagnostics update in real time.</p>
+        </div>
+      </div>
+
+      <div class="ide-window">
+        <div class="ide-topbar">
+          <div class="ide-topbar-left">
+            <div class="window-dots" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+            <div class="seg-control" role="group" aria-label="Demo samples">
+              <button type="button" class="seg-btn is-active" data-sample="bloated-indie" data-i18n="sampleBloated">Bloated Indie</button>
+              <button type="button" class="seg-btn" data-sample="poisoned-pr" data-i18n="samplePoisoned">Poisoned PR</button>
+              <button type="button" class="seg-btn" data-sample="hardened-pro" data-i18n="sampleHardened">Hardened 100</button>
+            </div>
+          </div>
+          <div class="ide-topbar-right">
+            <label class="btn btn-ghost-sm" for="fileInput" data-i18n="uploadBtn">Upload</label>
+            <input id="fileInput" type="file" multiple accept=".md,.mdc,.json,.yaml,.yml,.txt,.cursorrules,.windsurfrules">
+            <button type="button" id="addCustomFileBtn" class="btn btn-ghost-sm" data-i18n="addFileBtn">+ File</button>
+            <button type="button" id="runAuditBtn" class="btn btn-primary btn-sm" data-i18n="runAuditBtn">Re-Scan</button>
+          </div>
+        </div>
+
+        <div class="ide-split">
+          <div id="dropZone" class="workspace-pane" tabindex="0">
+            <div class="pane-tabs" id="workspaceFileList" role="group" aria-label="Workspace files"></div>
+            <label class="sr-only" for="fileContentEditor" data-i18n="editorLabel">Active file content editor</label>
+            <textarea id="fileContentEditor" class="code-editor" spellcheck="false" aria-label="Active file content"></textarea>
+            <div class="editor-statusbar">
+              <span id="editorStatusFile">CLAUDE.md</span>
+              <span id="editorStatusMeta">0 lines · 0 tok</span>
+              <span class="status-local" data-i18n="localOnlyTag">LOCAL ONLY</span>
+            </div>
+          </div>
+
+          <div class="inspector-pane">
+            <div class="inspector-tablist" role="tablist" aria-label="Inspector views">
+              <button type="button" role="tab" id="tab-audit" aria-selected="true" tabindex="0" data-panel="panel-audit">
+                <span data-i18n="tabAudit">Audit</span>
+                <span id="auditCountBadge" class="tab-count">0</span>
+              </button>
+              <button type="button" role="tab" id="tab-fix" aria-selected="false" tabindex="-1" data-panel="panel-fix">
+                <span data-i18n="tabFix">Auto-Fix</span>
+                <span id="fixCountBadge" class="tab-count">0</span>
+              </button>
+              <button type="button" role="tab" id="tab-compile" aria-selected="false" tabindex="-1" data-panel="panel-compile">
+                <span data-i18n="tabCompile">Compiler</span>
+              </button>
+              <button type="button" role="tab" id="tab-export" aria-selected="false" tabindex="-1" data-panel="panel-export">
+                <span data-i18n="tabExport">Export</span>
+              </button>
+            </div>
+
+            <div id="panel-audit" role="tabpanel" aria-labelledby="tab-audit" tabindex="0" class="inspector-panel">
+              <div class="panel-scroll">
+                <div class="audit-hero-row">
+                  <div class="gauge-wrap">
+                    <svg class="radial-gauge" width="88" height="88" viewBox="0 0 88 88" aria-hidden="true">
+                      <circle class="gauge-track" cx="44" cy="44" r="37" fill="none" stroke-width="6"/>
+                      <circle id="scoreArc" class="gauge-arc" cx="44" cy="44" r="37" fill="none" stroke-width="6" stroke-linecap="round" stroke-dasharray="232.48" stroke-dashoffset="232.48" transform="rotate(-90 44 44)"/>
+                    </svg>
+                    <div class="gauge-center" id="scoreRing" data-grade="F">
+                      <span id="scoreNumber" class="score-number">0</span>
+                      <span id="scoreGrade" class="score-grade">F</span>
+                    </div>
+                  </div>
+
+                  <div class="audit-meta-col">
+                    <div class="audit-meta-top">
+                      <h3 data-i18n="scoreLabel">Security &amp; Context Health</h3>
+                      <p id="auditSummaryLine" class="muted"></p>
+                    </div>
+                    <div id="severityPills" class="severity-pills"></div>
+                  </div>
+                </div>
+
+                <div class="cost-bar">
+                  <div class="cost-controls">
+                    <label>
+                      <span data-i18n="turnsLabel">Turns/day</span>
+                      <strong id="turnsValue">80</strong>
+                      <input id="turnsSlider" type="range" min="20" max="240" step="10" value="80">
+                    </label>
+                    <label>
+                      <span data-i18n="modelLabel">Model</span>
+                      <select id="modelSelect">
+                        <option value="claude-sonnet">Claude Sonnet</option>
+                        <option value="claude-opus">Claude Opus</option>
+                        <option value="gpt-5-codex">GPT-5 / Codex</option>
+                        <option value="gemini-pro">Gemini Pro</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div id="costSummaryBox" class="cost-summary-box"></div>
+                </div>
+
+                <div class="findings-toolbar">
+                  <h3 data-i18n="findingsHeading">Diagnostics</h3>
+                  <div class="filter-bar" role="group" aria-label="Filter diagnostics">
+                    <button type="button" class="filter-chip is-active" data-filter="all" data-i18n="filterAll">All</button>
+                    <button type="button" class="filter-chip" data-filter="security" data-i18n="filterSecurity">Security</button>
+                    <button type="button" class="filter-chip" data-filter="tokens" data-i18n="filterTokens">Tokens</button>
+                    <button type="button" class="filter-chip" data-filter="hygiene" data-i18n="filterHygiene">Hygiene</button>
+                  </div>
+                </div>
+
+                <div id="findingsList" class="findings-list"></div>
+              </div>
+            </div>
+
+            <div id="panel-fix" role="tabpanel" aria-labelledby="tab-fix" hidden class="inspector-panel">
+              <div class="panel-scroll">
+                <div class="subpanel-bar">
+                  <p class="muted" data-i18n="fixIntro">Strips invisible Unicode, extracts hardcoded keys to .env.rulemint.example, and tightens wildcards.</p>
+                  <button type="button" id="applyFixPreviewBtn" class="btn btn-primary btn-sm" data-i18n="applyFixBtn">Apply to Workbench</button>
+                </div>
+                <div id="fixChangesList" class="changes-list"></div>
+                <div class="code-viewer-box">
+                  <div class="code-viewer-head">
+                    <div id="fixFileTabs" class="pane-tabs" role="group" aria-label="Fixed output files"></div>
+                    <button type="button" id="copyFixBtn" class="btn btn-ghost-sm" data-i18n="copyLabel">Copy</button>
+                  </div>
+                  <pre class="viewer-pre" tabindex="0"><code id="fixActiveCode"></code></pre>
+                </div>
+              </div>
+            </div>
+
+            <div id="panel-compile" role="tabpanel" aria-labelledby="tab-compile" hidden class="inspector-panel">
+              <div class="panel-scroll">
+                <div class="subpanel-bar">
+                  <div class="compiler-select-wrap">
+                    <label for="presetSelect" class="sr-only" data-i18n="presetSelectLabel">Stack preset</label>
+                    <select id="presetSelect"></select>
+                    <button type="button" id="compileSpecBtn" class="btn btn-primary btn-sm" data-i18n="compileBtn">Compile</button>
+                  </div>
+                  <span id="compilerBudgetBadge" class="budget-pill"></span>
+                </div>
+
+                <details class="yaml-disclosure" open>
+                  <summary data-i18n="yamlLabel">Source Spec (rulemint.yaml)</summary>
+                  <textarea id="yamlSpecEditor" class="code-editor yaml-editor" rows="8" spellcheck="false"></textarea>
+                </details>
+
+                <div class="code-viewer-box">
+                  <div class="code-viewer-head">
+                    <div id="compileFileTabs" class="pane-tabs" role="group" aria-label="Compiled target files"></div>
+                    <div class="viewer-head-actions">
+                      <span id="compileActiveMeta" class="muted"></span>
+                      <button type="button" id="copyCompileBtn" class="btn btn-ghost-sm" data-i18n="copyLabel">Copy</button>
+                    </div>
+                  </div>
+                  <pre class="viewer-pre" tabindex="0"><code id="compileActiveCode"></code></pre>
+                </div>
+              </div>
+            </div>
+
+            <div id="panel-export" role="tabpanel" aria-labelledby="tab-export" hidden class="inspector-panel">
+              <div class="panel-scroll">
+                <div class="subpanel-bar">
+                  <p class="muted" data-i18n="exportIntro">Export audit artifacts locally from browser memory.</p>
+                  <div class="export-actions">
+                    <button type="button" class="btn btn-primary btn-sm" id="downloadJsonBtn" data-i18n="dlJsonBtn">JSON</button>
+                    <button type="button" class="btn btn-outline btn-sm" id="downloadSarifBtn" data-i18n="dlSarifBtn">SARIF 2.1.0</button>
+                    <button type="button" class="btn btn-outline btn-sm" id="copyMdBtn" data-i18n="copyMdBtn">Copy Markdown</button>
+                  </div>
+                </div>
+                <pre id="exportPreview" class="viewer-pre export-pre" tabindex="0"><code></code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="capabilities" class="capabilities container" aria-labelledby="capsHeading">
+      <div class="section-header-row">
+        <div>
+          <h2 id="capsHeading" data-i18n="capsTitle">Built for Teams Shipping with AI Agents</h2>
+          <p class="muted" data-i18n="capsSub">Replace ad-hoc markdown drift and bloated MCP setups with verifiable engineering guardrails.</p>
+        </div>
+      </div>
+
+      <div class="cap-grid">
+        <article class="cap-card">
+          <svg class="cap-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <path d="M12 2L4 5.5V11.5C4 16.8 7.4 21.3 12 22.8C16.6 21.3 20 16.8 20 11.5V5.5L12 2Z" stroke-linejoin="round"/>
+            <path d="M9 12L11 14L15.5 9.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <h3 data-i18n="cap1Title">Supply-Chain &amp; Hook Defense</h3>
+          <p data-i18n="cap1Body">Detects hidden BiDi/zero-width Unicode injections, plaintext keys, wildcard Bash(*), and blocks destructive or exfiltration tool calls before execution.</p>
+        </article>
+
+        <article class="cap-card">
+          <svg class="cap-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <path d="M4 17L10 11L14 15L20 9" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M15 9H20V14" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <h3 data-i18n="cap2Title">MCP Schema &amp; Token Profiler</h3>
+          <p data-i18n="cap2Body">Measures per-turn overhead from alwaysLoad MCP servers, duplicated rules, and inline code dumps—translating bloat directly into monthly USD/KRW spend.</p>
+        </article>
+
+        <article class="cap-card">
+          <svg class="cap-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="6" rx="1.5"/>
+            <rect x="3" y="14" width="8" height="6" rx="1.5"/>
+            <rect x="13" y="14" width="8" height="6" rx="1.5"/>
+          </svg>
+          <h3 data-i18n="cap3Title">Single-Source 6-Tool Sync</h3>
+          <p data-i18n="cap3Body">Compile one concise rulemint.yaml spec into synchronized CLAUDE.md, AGENTS.md, .cursor/rules/core.mdc, Copilot, Windsurf, and hardened MCP JSON.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="pricing" class="pricing container" aria-labelledby="pricingHeading">
+      <div class="section-header-row pricing-header">
+        <div>
+          <h2 id="pricingHeading" data-i18n="pricingTitle">Simple, Transparent Licensing</h2>
+          <p class="muted" data-i18n="pricingSub">Open-core auditor is free forever. Upgrade for runtime PreToolUse hooks, 10 stack specs, and SARIF CI.</p>
+        </div>
+        <div class="seg-control" role="group" aria-label="Currency selector">
+          <button type="button" id="currUsdBtn" class="seg-btn" aria-pressed="true">Global · USD</button>
+          <button type="button" id="currKrwBtn" class="seg-btn" aria-pressed="false">국내 · KRW</button>
+        </div>
+      </div>
+
+      <div class="pricing-grid">
+        <article class="price-card">
+          <h3 data-i18n="tierFreeTitle">Open Core</h3>
+          <p class="price-figure" id="priceFree">$0</p>
+          <p class="price-desc" data-i18n="tierFreeDesc">Web Workbench + Open CLI scan &amp; budget</p>
+          <ul class="feature-list">
+            <li data-i18n="freeF1">24 deterministic security &amp; token rules</li>
+            <li data-i18n="freeF2">100% browser-local studio (CSP locked)</li>
+            <li data-i18n="freeF3">JSON &amp; Markdown audit export</li>
+          </ul>
+          <a class="btn btn-outline full-width" href="#studio" data-i18n="tierFreeCta">Use Free Workbench</a>
+        </article>
+
+        <article class="price-card featured">
+          <div class="price-card-top">
+            <h3 data-i18n="tierProTitle">RuleMint Pro</h3>
+            <span class="badge-accent" data-i18n="popularTag">Early Launch</span>
+          </div>
+          <p class="price-figure"><span id="pricePro">$39</span> <span class="strike" id="strikePro">$49</span></p>
+          <p class="price-desc" data-i18n="tierProDesc">Single-developer perpetual kit + runtime safety hooks</p>
+          <ul class="feature-list">
+            <li data-i18n="proF1">Automated CLI fix --write &amp; 6-tool compile</li>
+            <li data-i18n="proF2">4 executable PreToolUse runtime safety hooks</li>
+            <li data-i18n="proF3">10 production stack specs (rulemint.yaml)</li>
+            <li data-i18n="proF4">Git pre-commit gate + EN/KO guides</li>
+          </ul>
+          <button type="button" id="buyProBtn" class="btn btn-primary full-width checkout-trigger" data-tier="pro-global" data-i18n="buyProCta">Get Pro Toolkit</button>
+          <button type="button" class="link-subbtn checkout-trigger" data-tier="pass-recurring" data-i18n="buyPassSub">Or subscribe to Monthly/Annual Policy Pass ($9/mo · $49/yr)</button>
+        </article>
+
+        <article class="price-card">
+          <h3 data-i18n="tierTeamTitle">Team &amp; Agency</h3>
+          <p class="price-figure"><span id="priceTeam">$129</span> <span class="strike" id="strikeTeam">$169</span></p>
+          <p class="price-desc" data-i18n="tierTeamDesc">Up to 15 developer seats + commercial client rights</p>
+          <ul class="feature-list">
+            <li data-i18n="teamF1">Full Pro Toolkit for up to 15 seats</li>
+            <li data-i18n="teamF2">Org policy rulemint.policy.json MCP allowlist</li>
+            <li data-i18n="teamF3">GitHub Actions SARIF 2.1.0 Code Scanning workflow</li>
+            <li data-i18n="teamF4">Commercial client delivery rights</li>
+          </ul>
+          <button type="button" id="buyTeamBtn" class="btn btn-outline full-width checkout-trigger" data-tier="team-global" data-i18n="buyTeamCta">Get Team Pack</button>
+        </article>
+      </div>
+    </section>
+
+    <section id="faq" class="faq container" aria-labelledby="faqHeading">
+      <div class="section-header-row">
+        <h2 id="faqHeading" data-i18n="faqTitle">Frequently Asked Questions</h2>
+      </div>
+      <div class="faq-list">
+        <details name="faq" open>
+          <summary data-i18n="faq1Q">How can I verify that my API keys and rules never leave my browser?</summary>
+          <p data-i18n="faq1A">Open DevTools Network tab and run any audit or file drop. RuleMint enforces Content-Security-Policy: connect-src 'none' at the HTTP header and HTML meta level—making outbound fetch/XHR mathematically blocked by your browser.</p>
+        </details>
+        <details name="faq">
+          <summary data-i18n="faq2Q">What is the difference between the free workbench and Pro/Team kits?</summary>
+          <p data-i18n="faq2A">The free Workbench and open CLI audit and profile tokens anytime. Pro adds CLI fix --write with backups, 4 executable PreToolUse runtime hooks (settings.hardened.json), 10 stack YAML presets, and the git pre-commit hook. Team adds 15 seats, rulemint.policy.json org governance, and GitHub Security SARIF CI.</p>
+        </details>
+        <details name="faq">
+          <summary data-i18n="faq3Q">How do payment receipts, VAT invoices, and refunds work?</summary>
+          <p data-i18n="faq3A">Global orders via Polar/Gumroad include automated VAT/sales tax receipts. Korean orders via CTEE issue standard card sales slips. Because Pro/Team delivers source code archives immediately, refunds apply when a reproducible defect is not resolved within 48 hours.</p>
+        </details>
+        <details name="faq">
+          <summary data-i18n="faq4Q">Does RuleMint run on Windows, macOS, and Linux?</summary>
+          <p data-i18n="faq4A">All CLI commands and hooks are zero-dependency Node.js (&gt;=18.0.0) ESM with no native binaries—running identically on macOS, Windows (PowerShell/WSL), Linux, and GitHub Actions.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <svg class="brand-icon" width="20" height="20" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect x="1" y="1" width="30" height="30" rx="8" fill="#09090b" stroke="#27272a" stroke-width="1.5"/>
+          <path d="M11 8.5H20.5L24.5 12.5V19.5L17 24.5L9.5 19.5V12.5L11 8.5Z" fill="#042f21" stroke="#10b981" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M13 15.8L15.4 18.2L20.4 13.1" stroke="#34d399" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="11.5" cy="11.5" r="1.1" fill="#34d399"/>
+        </svg>
+        <span>RuleMint v1.0.0</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/jinrov41-spec/rulemint" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="mailto:jinrov72@gmail.com">jinrov72@gmail.com</a>
+        <a href="https://open.kakao.com/o/swGMGB1i" target="_blank" rel="noopener noreferrer">Kakao OpenChat</a>
+      </div>
+    </div>
+  </footer>
+
+  <dialog id="checkoutDialog" closedby="any" aria-labelledby="dialogTitle">
+    <div class="dialog-box">
+      <div class="dialog-head">
+        <h2 id="dialogTitle">RuleMint Checkout</h2>
+        <button type="button" id="closeDialogBtn" class="btn-ghost-xs" aria-label="Close dialog">✕</button>
+      </div>
+      <div id="dialogBody" class="dialog-body"></div>
+      <form method="dialog" class="dialog-footer">
+        <button type="submit" class="btn btn-outline btn-sm" data-i18n="dialogClose">Close</button>
+      </form>
+    </div>
+  </dialog>
+</body>
+</html>
