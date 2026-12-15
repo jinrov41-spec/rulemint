@@ -31,11 +31,28 @@ test('CLI scan, fix --write, budget, init, compile, sarif, and policy flags', ()
     assert.equal(failScan.status, 1);
     assert.ok(fs.existsSync(path.join(tmp, 'out.sarif')));
 
-    // 3. fix --write should fix secrets, invisible unicode, and create backup + env example
+    // 3. fix --write should fix secrets, invisible unicode, create backup + env example + .gitignore
     execFileSync('node', [cliBin, 'fix', tmp, '--write'], { encoding: 'utf8' });
     assert.ok(fs.existsSync(path.join(tmp, '.env.rulemint.example')));
     assert.ok(fs.existsSync(path.join(tmp, '.rulemint-backup')));
     assert.ok(!fs.readFileSync(path.join(tmp, '.mcp.json'), 'utf8').includes('ghp_'));
+    const gitignore = fs.readFileSync(path.join(tmp, '.gitignore'), 'utf8');
+    assert.match(gitignore, /^\.rulemint-backup\/$/m);
+
+    // 3b. Missing scan target must fail with exit code 2
+    const missingScan = spawnSync('node', [cliBin, 'scan', path.join(tmp, 'does-not-exist-999')], {
+      encoding: 'utf8'
+    });
+    assert.equal(missingScan.status, 2);
+    assert.match(missingScan.stderr, /does not exist/);
+
+    // 3c. fix --write --no-backup should redact without creating .rulemint-backup/
+    const noBackupDir = path.join(tmp, 'no-backup-ws');
+    fs.mkdirSync(noBackupDir, { recursive: true });
+    fs.writeFileSync(path.join(noBackupDir, 'CLAUDE.md'), '# App\nkey=sk-proj-1234567890abcdefghijklmnop\n', 'utf8');
+    execFileSync('node', [cliBin, 'fix', noBackupDir, '--write', '--no-backup'], { encoding: 'utf8' });
+    assert.equal(fs.existsSync(path.join(noBackupDir, '.rulemint-backup')), false);
+    assert.ok(!fs.readFileSync(path.join(noBackupDir, 'CLAUDE.md'), 'utf8').includes('sk-proj-'));
 
     // 4. budget output
     const budgetOut = execFileSync('node', [cliBin, 'budget', tmp], { encoding: 'utf8' });

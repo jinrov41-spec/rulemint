@@ -55,6 +55,18 @@ function isAgentConfigFile(relPath) {
 
 function collectWorkspaceFiles(rootDir) {
   const absRoot = path.resolve(rootDir);
+  if (!fs.existsSync(absRoot)) {
+    throw new Error(`Target path does not exist: ${rootDir}`);
+  }
+  const rootStat = fs.statSync(absRoot);
+  if (rootStat.isFile()) {
+    const content = fs.readFileSync(absRoot, 'utf8');
+    return [{ path: path.basename(absRoot), content }];
+  }
+  if (!rootStat.isDirectory()) {
+    throw new Error(`Target path is neither a file nor directory: ${rootDir}`);
+  }
+
   const results = [];
 
   function walk(currentDir) {
@@ -129,7 +141,7 @@ function printHelp() {
 
 Usage:
   rulemint scan [dir] [--json] [--sarif <out.sarif>] [--policy <file>] [--fail-on critical|high|medium|low] [--max-tokens <n>] [--lang en|ko] [--ci]
-  rulemint fix [dir] [--dry-run] [--write]
+  rulemint fix [dir] [--dry-run] [--write] [--no-backup]
   rulemint compile <spec.yaml> [--out <dir>] [--max-tokens <n>]
   rulemint budget [dir]
   rulemint init [preset] [--out <dir>]
@@ -202,9 +214,27 @@ function runScan(dir, flags) {
   }
 }
 
+function ensureBackupGitignored(rootDir) {
+  const gitignorePath = path.join(rootDir, '.gitignore');
+  const entry = '.rulemint-backup/';
+  let existing = '';
+  if (fs.existsSync(gitignorePath)) {
+    existing = fs.readFileSync(gitignorePath, 'utf8');
+    const lines = existing.split(/\r?\n/).map((line) => line.trim());
+    if (lines.some((line) => /^\.?\/?\.rulemint-backup\/?$/.test(line))) {
+      return false;
+    }
+  }
+  const prefix = existing && !existing.endsWith('\n') ? '\n' : '';
+  const block = `${existing ? `${prefix}\n` : ''}# RuleMint plaintext fix backups (may contain original secrets)\n${entry}\n`;
+  fs.writeFileSync(gitignorePath, existing + block, 'utf8');
+  return true;
+}
+
 function runFix(dir, flags) {
   const absRoot = path.resolve(dir);
   const files = collectWorkspaceFiles(absRoot);
+  const workDir = fs.statSync(absRoot).isFile() ? path.dirname(absRoot) : absRoot;
   const { fixedFiles, envExample, changesSummary } = autoFixWorkspace(files);
 
   if (changesSummary.length === 0) {
@@ -218,25 +248,49 @@ function runFix(dir, flags) {
   }
 
   if (!flags.write) {
-    console.log('\nDry-run only. Re-run with `--write` to apply changes (creates `.rulemint-backup/`).');
+    console.log('\nDry-run only. Re-run with `--write` to apply changes (creates `.rulemint-backup/`, or pass `--no-backup`).');
     return;
   }
 
-  const backupDir = path.join(absRoot, '.rulemint-backup', String(Date.now()));
+  const noBackup = Boolean(flags['no-backup']);
+  const backupRoot = path.join(workDir, '.rulemint-backup');
+  const backupDir = path.join(backupRoot, String(Date.now()));
+  if (!noBackup) {
+    fs.mkdirSync(backupRoot, { recursive: true, mode: 0o700 });
+    fs.mkdirSync(backupDir, { recursive: true, mode: 0o700 });
+  }
+
   for (const item of fixedFiles) {
     if (!item.changed) continue;
-    const targetPath = path.join(absRoot, item.path);
-    const backupPath = path.join(backupDir, item.path);
-    fs.mkdirSync(path.dirname(backupPath), { recursive: true });
-    fs.copyFileSync(targetPath, backupPath);
+    const targetPath = path.join(workDir, item.path);
+    if (!noBackup) {
+      const backupPath = path.join(backupDir, item.path);
+      fs.mkdirSync(path.dirname(backupPath), { recursive: true, mode: 0o700 });
+      fs.copyFileSync(targetPath, backupPath);
+      try {
+        fs.chmodSync(backupPath, 0o600);
+      } catch {
+        // Ignore chmod unsupported filesystems
+      }
+    }
     fs.writeFileSync(targetPath, item.content, 'utf8');
   }
 
   if (envExample) {
-    fs.writeFileSync(path.join(absRoot, '.env.rulemint.example'), envExample, 'utf8');
+    fs.writeFileSync(path.join(workDir, '.env.rulemint.example'), envExample, 'utf8');
     console.log('Created .env.rulemint.example');
   }
-  console.log(`Applied fixes safely. Backups saved in ${path.relative(absRoot, backupDir)}`);
+
+  if (noBackup) {
+    console.log('Applied fixes without creating .rulemint-backup/ (--no-backup).');
+  } else {
+    const addedGitignore = ensureBackupGitignored(workDir);
+    console.log(`Applied fixes safely. Backups saved in ${path.relative(workDir, backupDir)}`);
+    if (addedGitignore) {
+      console.log('Added .rulemint-backup/ to .gitignore.');
+    }
+    console.warn('Warning: .rulemint-backup/ retains original unredacted files; delete it once you verify the changes.');
+  }
 }
 
 function runCompile(specPath, flags) {
