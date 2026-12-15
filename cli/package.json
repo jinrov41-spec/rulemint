@@ -1,0 +1,23 @@
+{
+  "name": "rulemint",
+  "version": "1.0.0",
+  "description": "Zero-dependency AI agent security auditor, token-bloat profiler, and cross-agent rule compiler for Claude Code, Cursor, Codex, and MCP.",
+  "type": "module",
+  "bin": {
+    "rulemint": "./bin/rulemint.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "mcp",
+    "claude-code",
+    "cursor",
+    "codex",
+    "agents-md",
+    "security-scanner",
+    "prompt-injection",
+    "token-optimization"
+  ],
+  "license": "MIT"
+}
