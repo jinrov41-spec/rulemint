@@ -334,16 +334,22 @@ export function analyzeWorkspace(files, options = {}) {
             const rawCommand = typeof rawCfg.command === 'string' ? rawCfg.command : '';
             const rawArgs = Array.isArray(rawCfg.args) ? rawCfg.args.map(String) : [];
             const rawUrl = typeof rawCfg.url === 'string' ? rawCfg.url : '';
-            mcpServersAll.push({
+            const commandBin = rawCommand ? rawCommand.split(/[\\/]/).pop() : '';
+            const pubEntry = {
               ...srv,
-              command: redactSecrets(rawCommand),
-              args: rawArgs.map((a) => redactSecrets(a)),
-              url: redactSecrets(rawUrl),
+              hasRemoteUrl: Boolean(rawUrl),
+              commandBin: redactSecrets(commandBin),
               file: filePath,
               _rawCommand: rawCommand,
               _rawArgs: rawArgs,
               _rawUrl: rawUrl
-            });
+            };
+            if (options.includeRawConfig === true) {
+              pubEntry.command = redactSecrets(rawCommand);
+              pubEntry.args = rawArgs.map((a) => redactSecrets(a));
+              pubEntry.url = redactSecrets(rawUrl);
+            }
+            mcpServersAll.push(pubEntry);
           }
 
           // Check unpinned npx -y / @latest inside MCP server definitions
@@ -501,27 +507,33 @@ export function analyzeWorkspace(files, options = {}) {
             message: `Unapproved MCP server "${srv.name}" in ${srv.file}`
           });
         } else {
-          const srvCmd = srv._rawCommand !== undefined ? srv._rawCommand : srv.command || '';
-          const srvArgs = srv._rawArgs !== undefined ? srv._rawArgs : srv.args || [];
-          const srvUrl = srv._rawUrl !== undefined ? srv._rawUrl : srv.url || '';
+          const srvCmd = srv._rawCommand !== undefined ? srv._rawCommand : '';
+          const srvArgs = srv._rawArgs !== undefined ? srv._rawArgs : [];
+          const srvUrl = srv._rawUrl !== undefined ? srv._rawUrl : '';
           const cmdStr = `${srvCmd} ${srvArgs.join(' ')}`.trim();
           if (UNPINNED_NPX_RE.test(cmdStr) && !/@[0-9]+\.[0-9]+\.[0-9]+/.test(cmdStr)) {
             policyViolations.push({
               type: 'unverifiedMcpIdentity',
-              message: redactSecrets(`MCP server "${srv.name}" in ${srv.file} uses unpinned package identity (${cmdStr})`)
+              ruleId: 'POLICY-MCP-UNPINNED',
+              server: srv.name,
+              message: redactSecrets(`[POLICY-MCP-UNPINNED] MCP server "${srv.name}" in ${srv.file} uses unpinned package specifier`)
             });
           }
           if (srvUrl && HTTP_URL_RE.test(srvUrl)) {
             policyViolations.push({
               type: 'unverifiedMcpIdentity',
-              message: redactSecrets(`MCP server "${srv.name}" in ${srv.file} uses insecure non-TLS remote URL (${srvUrl})`)
+              ruleId: 'POLICY-MCP-HTTP',
+              server: srv.name,
+              message: redactSecrets(`[POLICY-MCP-HTTP] MCP server "${srv.name}" in ${srv.file} uses insecure non-TLS remote URL`)
             });
           }
           if (typeof matchedEntry === 'object') {
             if (matchedEntry.command && srvCmd !== matchedEntry.command) {
               policyViolations.push({
                 type: 'unverifiedMcpIdentity',
-                message: redactSecrets(`MCP "${srv.name}" command mismatch in ${srv.file} (expected ${matchedEntry.command}, got ${srvCmd || 'none'})`)
+                ruleId: 'POLICY-MCP-CMD',
+                server: srv.name,
+                message: redactSecrets(`[POLICY-MCP-CMD] MCP "${srv.name}" command mismatch against policy in ${srv.file}`)
               });
             }
             if (Array.isArray(matchedEntry.argsIncludes)) {
@@ -530,14 +542,18 @@ export function analyzeWorkspace(files, options = {}) {
               if (missingArg) {
                 policyViolations.push({
                   type: 'unverifiedMcpIdentity',
-                  message: redactSecrets(`MCP "${srv.name}" args identity missing "${missingArg}" in ${srv.file}`)
+                  ruleId: 'POLICY-MCP-ARGS',
+                  server: srv.name,
+                  message: redactSecrets(`[POLICY-MCP-ARGS] MCP "${srv.name}" args identity check failed in ${srv.file}`)
                 });
               }
             }
             if (matchedEntry.urlPrefix && (!srvUrl || !srvUrl.startsWith(matchedEntry.urlPrefix))) {
               policyViolations.push({
                 type: 'unverifiedMcpIdentity',
-                message: redactSecrets(`MCP "${srv.name}" URL mismatch in ${srv.file} (expected prefix ${matchedEntry.urlPrefix})`)
+                ruleId: 'POLICY-MCP-URL',
+                server: srv.name,
+                message: redactSecrets(`[POLICY-MCP-URL] MCP "${srv.name}" URL prefix mismatch against policy in ${srv.file}`)
               });
             }
           }
