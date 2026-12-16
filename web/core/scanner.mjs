@@ -184,10 +184,16 @@ export function analyzeWorkspace(files, options = {}) {
   const findings = [];
   const seenKeys = new Set();
 
+  const includeSnippets = options.includeSnippets === true;
+
   function addFinding(finding) {
     const key = `${finding.ruleId}::${finding.file}::${finding.line}`;
     if (seenKeys.has(key)) return;
     seenKeys.add(key);
+    if (!includeSnippets) {
+      finding.snippet = '';
+      if ('evidence' in finding) delete finding.evidence;
+    }
     findings.push(finding);
   }
 
@@ -360,7 +366,7 @@ export function analyzeWorkspace(files, options = {}) {
               const hasPinnedSemver = /@[0-9]+\.[0-9]+\.[0-9]+/.test(cmdStr);
               if (!hasPinnedSemver) {
                 const idx = content.indexOf(srvName);
-                addFinding(makeFinding('SEC-009', filePath, idx >= 0 ? findLineNumber(content, idx) : 1, `${srvName}: ${cmdStr}`));
+                addFinding(makeFinding('SEC-009', filePath, idx >= 0 ? findLineNumber(content, idx) : 1, `Unpinned MCP package specifier (${srvName})`));
               }
             }
           }
