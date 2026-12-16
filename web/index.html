@@ -53,11 +53,11 @@
       <div class="container hero">
         <div class="hero-pill">
           <span class="live-dot" aria-hidden="true"></span>
-          <span data-i18n="heroEyebrow">Zero-egress static engine · CSP connect-src 'none'</span>
+          <span data-i18n="heroEyebrow">Browser-local static engine · CSP connect-src 'none'</span>
         </div>
-        <h1 data-i18n="heroTitle">Harden AI agent rules &amp; cut MCP context bloat before your next turn.</h1>
+        <h1 data-i18n="heroTitle">Detect leaked secrets in AI agent rules &amp; trim estimated MCP token overhead.</h1>
         <p class="hero-sub" data-i18n="heroSub">
-          Static security &amp; token auditor for CLAUDE.md, AGENTS.md, .cursor/rules, SKILL.md, and mcp.json. Runs strictly inside browser memory—zero uploads, zero telemetry.
+          Static security &amp; token auditor for CLAUDE.md, AGENTS.md, .cursor/rules, SKILL.md, and mcp.json. The Web Workbench processes inputs strictly inside browser memory—your audit inputs are never sent to a server.
         </p>
 
         <div class="hero-cta-row">
@@ -284,7 +284,7 @@
             <path d="M9 12L11 14L15.5 9.5" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
           <h3 data-i18n="cap1Title">Supply-Chain &amp; Hook Defense</h3>
-          <p data-i18n="cap1Body">Detects hidden BiDi/zero-width Unicode injections, plaintext keys, wildcard Bash(*), and blocks destructive or exfiltration tool calls before execution.</p>
+          <p data-i18n="cap1Body">Detects hidden BiDi/zero-width Unicode injections, plaintext keys, and wildcard Bash(*), while optional runtime hooks filter known destructive or exfiltration patterns before tool execution.</p>
         </article>
 
         <article class="cap-card">
@@ -293,7 +293,7 @@
             <path d="M15 9H20V14" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
           <h3 data-i18n="cap2Title">MCP Schema &amp; Token Profiler</h3>
-          <p data-i18n="cap2Body">Measures per-turn overhead from alwaysLoad MCP servers, duplicated rules, and inline code dumps—translating bloat directly into monthly USD/KRW spend.</p>
+          <p data-i18n="cap2Body">Estimates per-turn context overhead from built-in MCP profiles, duplicated rules, and inline code dumps—translating bloat into estimated monthly USD/KRW API spend.</p>
         </article>
 
         <article class="cap-card">
@@ -312,7 +312,7 @@
       <div class="section-header-row pricing-header">
         <div>
           <h2 id="pricingHeading" data-i18n="pricingTitle">Simple, Transparent Licensing</h2>
-          <p class="muted" data-i18n="pricingSub">Open-core auditor is free forever. Upgrade for runtime PreToolUse hooks, 10 stack specs, and SARIF CI.</p>
+          <p class="muted" data-i18n="pricingSub">Open-core workbench &amp; CLI are free. Upgrade for fail-closed runtime safety hooks, 10 stack specs, and SARIF CI integration.</p>
         </div>
         <div class="seg-control" role="group" aria-label="Currency selector">
           <button type="button" id="currUsdBtn" class="seg-btn" aria-pressed="true">Global · USD</button>
@@ -341,8 +341,8 @@
           <p class="price-figure"><span id="pricePro">$39</span> <span class="strike" id="strikePro">$49</span></p>
           <p class="price-desc" data-i18n="tierProDesc">Single-developer perpetual kit + runtime safety hooks</p>
           <ul class="feature-list">
-            <li data-i18n="proF1">Automated CLI fix --write &amp; 6-tool compile</li>
-            <li data-i18n="proF2">4 executable PreToolUse runtime safety hooks</li>
+            <li data-i18n="proF1">Redacted .rulemint-backup, .env.rulemint.example template &amp; 6-tool compile</li>
+            <li data-i18n="proF2">4 fail-closed runtime safety hooks (3 PreToolUse + 1 UserPromptSubmit)</li>
             <li data-i18n="proF3">10 production stack specs (rulemint.yaml)</li>
             <li data-i18n="proF4">Git pre-commit gate + EN/KO guides</li>
           </ul>
@@ -372,11 +372,11 @@
       <div class="faq-list">
         <details name="faq" open>
           <summary data-i18n="faq1Q">How can I verify that my API keys and rules never leave my browser?</summary>
-          <p data-i18n="faq1A">Open DevTools Network tab and run any audit or file drop. RuleMint enforces Content-Security-Policy: connect-src 'none' at the HTTP header and HTML meta level—making outbound fetch/XHR mathematically blocked by your browser.</p>
+          <p data-i18n="faq1A">Open DevTools Network tab and run any scan in the Workbench. Content-Security-Policy: connect-src 'none' blocks outbound fetch/XHR from this web workbench so your pasted rules never leave browser memory (note: optional Team GitHub Actions SARIF upload is user-enabled CI).</p>
         </details>
         <details name="faq">
           <summary data-i18n="faq2Q">What is the difference between the free workbench and Pro/Team kits?</summary>
-          <p data-i18n="faq2A">The free Workbench and open CLI audit and profile tokens anytime. Pro adds CLI fix --write with backups, 4 executable PreToolUse runtime hooks (settings.hardened.json), 10 stack YAML presets, and the git pre-commit hook. Team adds 15 seats, rulemint.policy.json org governance, and GitHub Security SARIF CI.</p>
+          <p data-i18n="faq2A">The open-source Workbench &amp; CLI give you static diagnostics, auto-fix preview, and compiler tooling. Pro adds 4 fail-closed runtime safety hooks (3 PreToolUse + 1 UserPromptSubmit, settings.hardened.json), staged Git pre-commit hook, 10 stack YAML specs, EN/KO setup guides, and commercial updates/support. Team adds 15 seats, org MCP identity policy, and GitHub SARIF workflow templates (merges are blocked when GitHub branch protection is enabled).</p>
         </details>
         <details name="faq">
           <summary data-i18n="faq3Q">How do payment receipts, VAT invoices, and refunds work?</summary>
@@ -399,7 +399,7 @@
           <path d="M13 15.8L15.4 18.2L20.4 13.1" stroke="#34d399" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
           <circle cx="11.5" cy="11.5" r="1.1" fill="#34d399"/>
         </svg>
-        <span>RuleMint v1.0.0</span>
+        <span>RuleMint v1.0.1</span>
       </div>
       <div class="footer-links">
         <a href="https://github.com/jinrov41-spec/rulemint" target="_blank" rel="noopener noreferrer">GitHub</a>

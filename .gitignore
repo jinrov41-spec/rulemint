@@ -9,6 +9,7 @@ sales/
 scripts/build-releases.mjs
 tests/hooks-adversarial.test.mjs
 tests/release-integrity.test.mjs
+tests/v101-security.test.mjs
 docs/BUSINESS_PLAN_72H.md
 docs/LAUNCH_PLAYBOOK_AND_HANDOVER.md
 docs/MARKET_RESEARCH_2026.md

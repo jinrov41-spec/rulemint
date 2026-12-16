@@ -19,8 +19,31 @@ const SECRET_REGEXES = [
   { label: 'Google API Key', re: /\bAIza[0-9A-Za-z_-]{30,}\b/g },
   { label: 'Private Key Header', re: /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/g },
   { label: 'JWT Token', re: /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g },
-  { label: 'Database DSN Credential', re: /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis):\/\/[^:\s"'`$]+:[^@\s"'`$]{4,}@[^\s"']+/gi }
+  { label: 'Database DSN Credential', re: /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqp):\/\/[^:\s"'`$]+:[^@\s"'`$]{4,}@[^\s"']+/gi }
 ];
+
+const KEY_VALUE_SECRET_RE =
+  /((?:api[_-]?key|token|secret|password|passwd|auth|credential|private[_-]?key)["']?\s*[:=]\s*["']?)([A-Za-z0-9_/+=-]{8,})(["']?)/gi;
+
+/**
+ * Redact secrets, JWTs, DB DSNs, and sensitive key=value literals from any diagnostic string.
+ * @param {string} input
+ * @returns {string}
+ */
+export function redactSecrets(input) {
+  if (input === null || input === undefined) return '';
+  let out = String(input);
+  for (const { label, re } of SECRET_REGEXES) {
+    const flags = re.flags.includes('g') ? re.flags : `${re.flags}g`;
+    const globalRe = new RegExp(re.source, flags);
+    out = out.replace(globalRe, (match) => (PLACEHOLDER_RE.test(match) ? match : `[REDACTED:${label}]`));
+  }
+  out = out.replace(KEY_VALUE_SECRET_RE, (full, prefix, val, suffix) => {
+    if (PLACEHOLDER_RE.test(val) || val.startsWith('[REDACTED')) return full;
+    return `${prefix}[REDACTED]${suffix}`;
+  });
+  return out;
+}
 
 const BIDI_RE = /[\u202A-\u202E\u2066-\u2069]/;
 const ZERO_WIDTH_RE = /[\u200B-\u200D\u2060]/;
@@ -105,6 +128,10 @@ function findLineNumber(content, index) {
 
 function makeFinding(ruleId, filePath, line = 1, snippet = '', extra = {}) {
   const rule = RULE_MAP[ruleId];
+  const safeExtra = { ...extra };
+  if (typeof safeExtra.evidence === 'string') {
+    safeExtra.evidence = redactSecrets(safeExtra.evidence).slice(0, 140);
+  }
   return {
     ruleId,
     category: rule.category,
@@ -112,11 +139,11 @@ function makeFinding(ruleId, filePath, line = 1, snippet = '', extra = {}) {
     cwe: rule.cwe,
     file: filePath,
     line,
-    snippet: String(snippet).slice(0, 140),
+    snippet: redactSecrets(String(snippet)).slice(0, 140),
     title: rule.title,
     description: rule.description,
     remediation: rule.remediation,
-    ...extra
+    ...safeExtra
   };
 }
 
@@ -234,12 +261,12 @@ export function analyzeWorkspace(files, options = {}) {
         addFinding(makeFinding('HYG-006', filePath, lineNo, lineText.trim()));
       }
 
-      // Secret patterns
+      // Secret patterns — never retain secret prefix characters in reports
       for (const { label, re } of SECRET_REGEXES) {
         re.lastIndex = 0;
         const m = re.exec(lineText);
         if (m && !PLACEHOLDER_RE.test(m[0])) {
-          addFinding(makeFinding('SEC-003', filePath, lineNo, `${label}: ${m[0].slice(0, 10)}...`));
+          addFinding(makeFinding('SEC-003', filePath, lineNo, `${label}: [REDACTED]`));
         }
       }
 
@@ -300,12 +327,20 @@ export function analyzeWorkspace(files, options = {}) {
           const overhead = estimateMcpOverhead(parsedJson);
           mcpTokens += overhead.totalTokens;
           if (overhead.hasAlwaysLoad) hasAlwaysLoadMcp = true;
+
+          const serversObj = parsedJson.mcpServers || parsedJson.servers || parsedJson.mcp?.servers || {};
           for (const srv of overhead.servers) {
-            mcpServersAll.push({ ...srv, file: filePath });
+            const rawCfg = serversObj && typeof serversObj[srv.name] === 'object' ? serversObj[srv.name] : {};
+            mcpServersAll.push({
+              ...srv,
+              command: typeof rawCfg.command === 'string' ? rawCfg.command : '',
+              args: Array.isArray(rawCfg.args) ? rawCfg.args.map(String) : [],
+              url: typeof rawCfg.url === 'string' ? rawCfg.url : '',
+              file: filePath
+            });
           }
 
           // Check unpinned npx -y / @latest inside MCP server definitions
-          const serversObj = parsedJson.mcpServers || parsedJson.servers || parsedJson.mcp?.servers || {};
           for (const [srvName, srvCfg] of Object.entries(serversObj)) {
             if (!srvCfg || typeof srvCfg !== 'object') continue;
             const cmdStr = `${srvCfg.command || ''} ${Array.isArray(srvCfg.args) ? srvCfg.args.join(' ') : ''}`.trim();
@@ -427,7 +462,7 @@ export function analyzeWorkspace(files, options = {}) {
     }
   }
 
-  // Optional Team/Org policy evaluation
+  // Optional Team/Org policy evaluation (supports name-based & identity-pinned MCP rules)
   const policyViolations = [];
   if (options.policy && typeof options.policy === 'object') {
     const { maxTotalTokens, bannedMcps = [], allowedMcps } = options.policy;
@@ -440,24 +475,70 @@ export function analyzeWorkspace(files, options = {}) {
     }
     for (const srv of mcpServersAll) {
       if (srv.disabled) continue;
-      if (bannedMcps.some((b) => srv.name.toLowerCase().includes(b.toLowerCase()))) {
+      if (bannedMcps.some((b) => srv.name.toLowerCase().includes(String(b).toLowerCase()))) {
         policyViolations.push({
           type: 'bannedMcp',
           message: `Banned MCP server "${srv.name}" in ${srv.file}`
         });
       }
       if (Array.isArray(allowedMcps) && allowedMcps.length > 0) {
-        if (!allowedMcps.some((a) => srv.name.toLowerCase() === a.toLowerCase())) {
+        const matchedEntry = allowedMcps.find((entry) => {
+          if (typeof entry === 'string') return srv.name.toLowerCase() === entry.toLowerCase();
+          if (entry && typeof entry === 'object' && entry.name) {
+            return srv.name.toLowerCase() === String(entry.name).toLowerCase();
+          }
+          return false;
+        });
+        if (!matchedEntry) {
           policyViolations.push({
             type: 'unapprovedMcp',
             message: `Unapproved MCP server "${srv.name}" in ${srv.file}`
           });
+        } else {
+          const cmdStr = `${srv.command || ''} ${(srv.args || []).join(' ')}`.trim();
+          if (UNPINNED_NPX_RE.test(cmdStr) && !/@[0-9]+\.[0-9]+\.[0-9]+/.test(cmdStr)) {
+            policyViolations.push({
+              type: 'unverifiedMcpIdentity',
+              message: `MCP server "${srv.name}" in ${srv.file} uses unpinned package identity (${redactSecrets(cmdStr)})`
+            });
+          }
+          if (srv.url && HTTP_URL_RE.test(srv.url)) {
+            policyViolations.push({
+              type: 'unverifiedMcpIdentity',
+              message: `MCP server "${srv.name}" in ${srv.file} uses insecure non-TLS remote URL (${srv.url})`
+            });
+          }
+          if (typeof matchedEntry === 'object') {
+            if (matchedEntry.command && srv.command !== matchedEntry.command) {
+              policyViolations.push({
+                type: 'unverifiedMcpIdentity',
+                message: `MCP "${srv.name}" command mismatch in ${srv.file} (expected ${matchedEntry.command}, got ${srv.command || 'none'})`
+              });
+            }
+            if (Array.isArray(matchedEntry.argsIncludes)) {
+              const joined = (srv.args || []).join(' ');
+              const missingArg = matchedEntry.argsIncludes.find((reqArg) => !joined.includes(reqArg));
+              if (missingArg) {
+                policyViolations.push({
+                  type: 'unverifiedMcpIdentity',
+                  message: `MCP "${srv.name}" args identity missing "${missingArg}" in ${srv.file}`
+                });
+              }
+            }
+            if (matchedEntry.urlPrefix && (!srv.url || !srv.url.startsWith(matchedEntry.urlPrefix))) {
+              policyViolations.push({
+                type: 'unverifiedMcpIdentity',
+                message: `MCP "${srv.name}" URL mismatch in ${srv.file} (expected prefix ${matchedEntry.urlPrefix})`
+              });
+            }
+          }
         }
       }
     }
   }
 
-  // Deterministic score & grade
+  // Deterministic score & grade (never report 100/A when 0 files were scanned)
+  const unreadable = Array.isArray(options.unreadableFiles) ? options.unreadableFiles : [];
   let deduction = 0;
   const counts = { critical: 0, high: 0, medium: 0, low: 0 };
   for (const f of findings) {
@@ -466,8 +547,9 @@ export function analyzeWorkspace(files, options = {}) {
   }
   deduction += policyViolations.length * 10;
 
-  const score = Math.max(0, Math.min(100, 100 - deduction));
-  const grade = score >= 90 ? 'A' : score >= 75 ? 'B' : score >= 60 ? 'C' : score >= 40 ? 'D' : 'F';
+  const score = safeFiles.length === 0 ? null : Math.max(0, Math.min(100, 100 - deduction));
+  const grade =
+    score === null ? 'N/A' : score >= 90 ? 'A' : score >= 75 ? 'B' : score >= 60 ? 'C' : score >= 40 ? 'D' : 'F';
 
   const monthlyCost = estimateMonthlyCost({
     instructionTokens,
@@ -485,6 +567,7 @@ export function analyzeWorkspace(files, options = {}) {
     grade,
     summary: {
       filesScanned: safeFiles.length,
+      unreadableCount: unreadable.length,
       totalFindings: findings.length,
       ...counts,
       totalTokens,
@@ -493,6 +576,7 @@ export function analyzeWorkspace(files, options = {}) {
       skillTokens
     },
     findings,
+    unreadable,
     tokenBreakdown,
     mcpReport: {
       activeServers: activeMcpCount,

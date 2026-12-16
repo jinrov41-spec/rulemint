@@ -18,7 +18,8 @@ const INLINE_SECRET_PATTERNS = [
   { name: 'AWS_ACCESS_KEY_ID', re: /\bAKIA[0-9A-Z]{16}\b/g },
   { name: 'SLACK_TOKEN', re: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g },
   { name: 'GOOGLE_API_KEY', re: /\bAIza[0-9A-Za-z_-]{30,}\b/g },
-  { name: 'DATABASE_URL', re: /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis):\/\/[^:\s"'`$]+:[^@\s"'`$]{4,}@[^\s"']+/gi }
+  { name: 'JWT_TOKEN', re: /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g },
+  { name: 'DATABASE_URL', re: /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqp):\/\/[^:\s"'`$]+:[^@\s"'`$]{4,}@[^\s"']+/gi }
 ];
 
 function sanitizeEnvKeyName(rawKey) {
@@ -73,12 +74,13 @@ export function autoFixWorkspace(files) {
   const safeFiles = Array.isArray(files) ? files : [];
   const envEntries = new Map();
   const changesSummary = [];
-  const seenParagraphs = new Set();
 
   const fixedFiles = safeFiles.map((file) => {
     const original = file.content;
     let next = original;
     const localChanges = [];
+    // P1-03: Deduplicate repeated paragraphs per file only so CLAUDE.md / AGENTS.md keep cross-agent rules intact.
+    const seenParagraphs = new Set();
 
     // 1. Strip BiDi & invisible Unicode
     const bidiMatches = next.match(BIDI_GLOBAL_RE);
@@ -112,6 +114,27 @@ export function autoFixWorkspace(files) {
         if (Array.isArray(sanitized.autoApprove) && sanitized.autoApprove.includes('*')) {
           sanitized.autoApprove = [];
           localChanges.push('Cleared wildcard autoApprove');
+        }
+        // P1-02: Sanitize dangerous permissions.defaultMode and wildcard permissions.allow entries
+        if (sanitized.permissions && typeof sanitized.permissions === 'object') {
+          if (sanitized.permissions.defaultMode === 'bypassPermissions') {
+            sanitized.permissions.defaultMode = 'default';
+            localChanges.push('Downgraded permissions.defaultMode bypassPermissions -> default');
+          }
+          if (Array.isArray(sanitized.permissions.allow)) {
+            const beforeLen = sanitized.permissions.allow.length;
+            const filteredAllow = sanitized.permissions.allow.filter(
+              (entry) =>
+                typeof entry !== 'string' ||
+                (!/^\*$/.test(entry.trim()) &&
+                  !/^Bash\s*\(\s*\*\s*\)$/i.test(entry.trim()) &&
+                  !entry.includes('--dangerously-skip-permissions'))
+            );
+            if (filteredAllow.length !== beforeLen) {
+              sanitized.permissions.allow = filteredAllow;
+              localChanges.push('Removed wildcard entries from permissions.allow');
+            }
+          }
         }
         next = JSON.stringify(sanitized, null, 2) + '\n';
       } catch {

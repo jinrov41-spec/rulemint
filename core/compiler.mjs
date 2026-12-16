@@ -43,7 +43,9 @@ function parseScalar(raw) {
 
 /**
  * Deterministic YAML subset parser for RuleMint spec files.
- * Supports nested maps, string/scalar lists, inline arrays, and `|` multiline strings.
+ * Supported YAML subset: nested maps (2-space indentation), scalar & object lists (`- item`),
+ * inline arrays (`[a, b]`), inline comments (`#`), and block scalars (`|`, `>`).
+ * Rejects tabs, unclosed quotes, orphan list items, and non-mapping top-level lines.
  * @param {string} yamlText
  * @returns {object}
  */
@@ -55,6 +57,9 @@ export function parseSimpleYaml(yamlText) {
   let i = 0;
   while (i < lines.length) {
     const rawLine = lines[i];
+    if (/^\t+/.test(rawLine)) {
+      throw new SyntaxError(`YAML error on line ${i + 1}: tab indentation is not supported; use spaces.`);
+    }
     const clean = stripInlineComment(rawLine);
     if (!clean.trim()) {
       i += 1;
@@ -64,25 +69,34 @@ export function parseSimpleYaml(yamlText) {
     const indent = clean.search(/\S/);
     const trimmed = clean.trim();
 
+    if (trimmed === '---' || trimmed === '...') {
+      i += 1;
+      continue;
+    }
+    if (trimmed.startsWith('&') || trimmed.startsWith('<<:')) {
+      throw new SyntaxError(`YAML error on line ${i + 1}: anchors/merge keys are outside the supported RuleMint YAML subset.`);
+    }
+
     while (stack.length > 1 && indent <= stack[stack.length - 1].indent) {
       stack.pop();
     }
     const parent = stack[stack.length - 1].container;
 
-    if (trimmed.startsWith('- ')) {
-      const itemText = trimmed.slice(2).trim();
-      if (Array.isArray(parent)) {
-        const colonIdx = itemText.indexOf(':');
-        if (colonIdx > 0 && !itemText.startsWith('"') && !itemText.startsWith("'")) {
-          const obj = {};
-          const k = itemText.slice(0, colonIdx).trim();
-          const v = itemText.slice(colonIdx + 1).trim();
-          obj[k] = v === '' ? {} : parseScalar(v);
-          parent.push(obj);
-          stack.push({ indent: indent + 1, container: obj });
-        } else {
-          parent.push(parseScalar(itemText));
-        }
+    if (trimmed.startsWith('- ') || trimmed === '-') {
+      const itemText = trimmed === '-' ? '' : trimmed.slice(2).trim();
+      if (!Array.isArray(parent)) {
+        throw new SyntaxError(`YAML error on line ${i + 1}: sequence item "- ${itemText}" found inside a mapping instead of a list.`);
+      }
+      const colonIdx = itemText.indexOf(':');
+      if (colonIdx > 0 && !itemText.startsWith('"') && !itemText.startsWith("'")) {
+        const obj = {};
+        const k = itemText.slice(0, colonIdx).trim();
+        const v = itemText.slice(colonIdx + 1).trim();
+        obj[k] = v === '' ? {} : parseScalar(v);
+        parent.push(obj);
+        stack.push({ indent: indent + 1, container: obj });
+      } else {
+        parent.push(parseScalar(itemText));
       }
       i += 1;
       continue;
@@ -90,8 +104,7 @@ export function parseSimpleYaml(yamlText) {
 
     const colonIdx = trimmed.indexOf(':');
     if (colonIdx === -1) {
-      i += 1;
-      continue;
+      throw new SyntaxError(`YAML error on line ${i + 1}: expected "key: value" mapping, got "${trimmed.slice(0, 40)}"`);
     }
 
     const key = trimmed.slice(0, colonIdx).trim().replace(/^["']|["']$/g, '');
@@ -238,12 +251,17 @@ export function compileRuleMintSpec(specInput, options = {}) {
   }));
 
   const perFileMaxTokens = Math.max(...outputs.filter((f) => f.path.endsWith('.md') || f.path.endsWith('.mdc') || f.path.endsWith('rules')).map((f) => f.tokens), 0);
+  const withinBudget = perFileMaxTokens <= maxTokens;
+  if (options.strictBudget && !withinBudget) {
+    throw new Error(`Compiled output max file token count (${perFileMaxTokens}) exceeds strict budget (${maxTokens}).`);
+  }
 
   return {
     spec,
     files: outputs,
     perFileMaxTokens,
-    withinBudget: perFileMaxTokens <= maxTokens,
+    withinBudget,
+    strictBudget: Boolean(options.strictBudget),
     maxTokens
   };
 }

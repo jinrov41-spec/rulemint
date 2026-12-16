@@ -4,6 +4,7 @@
  */
 
 import { RULES } from './rules.mjs';
+import { redactSecrets } from './scanner.mjs';
 
 const SARIF_LEVEL = {
   critical: 'error',
@@ -15,10 +16,10 @@ const SARIF_LEVEL = {
 /**
  * Convert RuleMint analysis output into a valid SARIF 2.1.0 report object.
  * @param {object} analysisResult
- * @param {string} [toolVersion='1.0.0']
+ * @param {string} [toolVersion='1.0.1']
  * @returns {object}
  */
-export function toSarif(analysisResult, toolVersion = '1.0.0') {
+export function toSarif(analysisResult, toolVersion = '1.0.1') {
   const findings = analysisResult?.findings || [];
 
   return {
@@ -51,7 +52,7 @@ export function toSarif(analysisResult, toolVersion = '1.0.0') {
           ruleId: f.ruleId,
           level: SARIF_LEVEL[f.severity] || 'warning',
           message: {
-            text: `${f.title?.en || f.ruleId}${f.snippet ? ` — ${f.snippet}` : ''}`
+            text: redactSecrets(`${f.title?.en || f.ruleId}${f.snippet ? ` — ${redactSecrets(f.snippet)}` : ''}`)
           },
           locations: [
             {

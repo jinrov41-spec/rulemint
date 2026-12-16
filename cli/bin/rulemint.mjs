@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * RuleMint CLI v1.0.0 — Zero-dependency AI Agent Config Auditor, Auto-Fixer & Compiler.
+ * RuleMint CLI v1.0.1 — Zero-dependency AI Agent Config Auditor, Auto-Fixer & Compiler.
  * Node.js >=18.0.0 ESM
  */
 
@@ -9,13 +9,13 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-import { analyzeWorkspace } from '../../core/scanner.mjs';
+import { analyzeWorkspace, redactSecrets } from '../../core/scanner.mjs';
 import { autoFixWorkspace } from '../../core/fixer.mjs';
 import { compileRuleMintSpec } from '../../core/compiler.mjs';
 import { toSarif } from '../../core/sarif.mjs';
 import { STACK_PRESETS } from '../../core/presets.mjs';
 
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const IGNORE_DIRS = new Set(['node_modules', '.git', 'dist', '.next', 'build', 'vendor', '.rulemint-backup', 'release', 'coverage']);
 
 const SEVERITY_RANK = {
@@ -23,6 +23,15 @@ const SEVERITY_RANK = {
   medium: 2,
   high: 3,
   critical: 4
+};
+
+const GRADE_RANK = {
+  A: 4,
+  B: 3,
+  C: 2,
+  D: 1,
+  F: 0,
+  'N/A': -1
 };
 
 function isAgentConfigFile(relPath) {
@@ -58,38 +67,51 @@ function collectWorkspaceFiles(rootDir) {
   if (!fs.existsSync(absRoot)) {
     throw new Error(`Target path does not exist: ${rootDir}`);
   }
+  const rootLstat = fs.lstatSync(absRoot);
+  if (rootLstat.isSymbolicLink()) {
+    throw new Error(`Refusing symlink scan root: ${rootDir}`);
+  }
   const rootStat = fs.statSync(absRoot);
   if (rootStat.isFile()) {
     const content = fs.readFileSync(absRoot, 'utf8');
-    return [{ path: path.basename(absRoot), content }];
+    return { files: [{ path: path.basename(absRoot), content }], unreadable: [] };
   }
   if (!rootStat.isDirectory()) {
     throw new Error(`Target path is neither a file nor directory: ${rootDir}`);
   }
 
   const results = [];
+  const unreadable = [];
 
   function walk(currentDir) {
     let entries;
     try {
       entries = fs.readdirSync(currentDir, { withFileTypes: true });
-    } catch {
+    } catch (err) {
+      const relDir = path.relative(absRoot, currentDir).replace(/\\/g, '/') || '.';
+      unreadable.push({ path: relDir, reason: err.message });
       return;
     }
     for (const entry of entries) {
+      const fullPath = path.join(currentDir, entry.name);
+      const relPath = path.relative(absRoot, fullPath).replace(/\\/g, '/');
+      if (entry.isSymbolicLink()) {
+        if (isAgentConfigFile(relPath)) {
+          unreadable.push({ path: relPath, reason: 'Skipped symbolic link' });
+        }
+        continue;
+      }
       if (entry.isDirectory()) {
         if (!IGNORE_DIRS.has(entry.name)) {
-          walk(path.join(currentDir, entry.name));
+          walk(fullPath);
         }
       } else if (entry.isFile()) {
-        const fullPath = path.join(currentDir, entry.name);
-        const relPath = path.relative(absRoot, fullPath).replace(/\\/g, '/');
         if (isAgentConfigFile(relPath)) {
           try {
             const content = fs.readFileSync(fullPath, 'utf8');
             results.push({ path: relPath, content });
-          } catch {
-            // Skip unreadable file
+          } catch (err) {
+            unreadable.push({ path: relPath, reason: err.message });
           }
         }
       }
@@ -97,7 +119,7 @@ function collectWorkspaceFiles(rootDir) {
   }
 
   walk(absRoot);
-  return results;
+  return { files: results, unreadable };
 }
 
 function parseFlags(argv) {
@@ -136,14 +158,28 @@ function loadPolicy(policyPath) {
   return JSON.parse(fs.readFileSync(resolved, 'utf8'));
 }
 
+function atomicWriteFile(targetPath, content, mode = undefined) {
+  if (fs.existsSync(targetPath)) {
+    const lst = fs.lstatSync(targetPath);
+    if (lst.isSymbolicLink()) {
+      throw new Error(`Refusing to overwrite symbolic link: ${targetPath}`);
+    }
+  }
+  const dir = path.dirname(targetPath);
+  const tmpPath = path.join(dir, `.${path.basename(targetPath)}.rulemint-tmp-${process.pid}-${Date.now()}`);
+  fs.writeFileSync(tmpPath, content, mode ? { encoding: 'utf8', mode } : { encoding: 'utf8' });
+  fs.renameSync(tmpPath, targetPath);
+}
+
 function printHelp() {
   console.log(`RuleMint v${VERSION} — AI Agent Security Auditor, Token Profiler & Rule Compiler
 
 Usage:
-  rulemint scan [dir] [--json] [--sarif <out.sarif>] [--policy <file>] [--fail-on critical|high|medium|low] [--max-tokens <n>] [--lang en|ko] [--ci]
-  rulemint fix [dir] [--dry-run] [--write] [--no-backup]
-  rulemint compile <spec.yaml> [--out <dir>] [--max-tokens <n>]
+  rulemint scan [dir] [--json] [--sarif <out.sarif>] [--policy <file>] [--fail-on critical|high|medium|low] [--min-grade A|B|C|D] [--max-tokens <n>] [--lang en|ko] [--ci]
+  rulemint fix [dir] [--dry-run] [--write] [--no-backup] [--keep-raw-backup]
+  rulemint compile <spec.yaml> [--out <dir>] [--max-tokens <n>] [--strict-budget]
   rulemint budget [dir]
+  rulemint doctor [dir]
   rulemint init [preset] [--out <dir>]
   rulemint presets
   rulemint --help | --version
@@ -153,9 +189,13 @@ Usage:
 function printHumanScan(result, lang = 'en') {
   const isKo = lang === 'ko';
   console.log(`\n=== RuleMint Audit Report ===`);
-  console.log(`Score: ${result.score}/100 (Grade ${result.grade})`);
+  if (result.score === null) {
+    console.log(`Score: N/A (Grade N/A — 0 AI agent configuration files scanned)`);
+  } else {
+    console.log(`Score: ${result.score}/100 (Grade ${result.grade})`);
+  }
   console.log(
-    `Files: ${result.summary.filesScanned} | Findings: ${result.summary.totalFindings} ` +
+    `Files: ${result.summary.filesScanned} | Unreadable: ${result.summary.unreadableCount || 0} | Findings: ${result.summary.totalFindings} ` +
       `(Critical: ${result.summary.critical}, High: ${result.summary.high}, Medium: ${result.summary.medium}, Low: ${result.summary.low})`
   );
   console.log(
@@ -168,32 +208,39 @@ function printHumanScan(result, lang = 'en') {
     for (const f of result.findings) {
       const title = f.title?.[isKo ? 'ko' : 'en'] || f.ruleId;
       console.log(`  [${f.severity.toUpperCase()}] ${f.ruleId} (${f.file}:${f.line}) — ${title}`);
-      if (f.snippet) console.log(`    Detail: ${f.snippet}`);
+      if (f.snippet) console.log(`    Detail: ${redactSecrets(f.snippet)}`);
+    }
+  }
+
+  if (result.unreadable && result.unreadable.length > 0) {
+    console.log('\nSkipped / Unreadable Paths:');
+    for (const u of result.unreadable) {
+      console.log(`  [WARN] ${u.path}: ${u.reason}`);
     }
   }
 
   if (result.policyViolations.length > 0) {
     console.log('\nPolicy Violations:');
     for (const v of result.policyViolations) {
-      console.log(`  [POLICY] ${v.type}: ${v.message}`);
+      console.log(`  [POLICY] ${v.type}: ${redactSecrets(v.message)}`);
     }
   }
   console.log('');
 }
 
 function runScan(dir, flags) {
-  const files = collectWorkspaceFiles(dir);
+  const { files, unreadable } = collectWorkspaceFiles(dir);
   const policy = flags.policy ? loadPolicy(flags.policy) : undefined;
   const maxTokensFlag = flags['max-tokens'] ? Number(flags['max-tokens']) : undefined;
   const mergedPolicy = maxTokensFlag ? { ...(policy || {}), maxTotalTokens: maxTokensFlag } : policy;
 
-  const result = analyzeWorkspace(files, { policy: mergedPolicy });
+  const result = analyzeWorkspace(files, { policy: mergedPolicy, unreadableFiles: unreadable });
 
   if (flags.sarif) {
     const sarifOut = toSarif(result, VERSION);
     const outPath = path.resolve(String(flags.sarif));
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
-    fs.writeFileSync(outPath, JSON.stringify(sarifOut, null, 2) + '\n', 'utf8');
+    atomicWriteFile(outPath, JSON.stringify(sarifOut, null, 2) + '\n');
   }
 
   if (flags.json) {
@@ -205,6 +252,26 @@ function runScan(dir, flags) {
   if (result.policyViolations.length > 0) {
     process.exitCode = 1;
     return;
+  }
+
+  if (flags.ci && (result.summary.filesScanned === 0 || (result.unreadable && result.unreadable.length > 0))) {
+    console.error(
+      result.summary.filesScanned === 0
+        ? 'RuleMint CI Error: 0 AI config files scanned; refusing pass in --ci mode.'
+        : `RuleMint CI Error: ${result.unreadable.length} unreadable path(s) encountered in --ci mode.`
+    );
+    process.exitCode = 1;
+    return;
+  }
+
+  if (flags['min-grade']) {
+    const reqGrade = String(flags['min-grade']).toUpperCase();
+    const minRank = GRADE_RANK[reqGrade] ?? 3;
+    const actualRank = GRADE_RANK[result.grade] ?? -1;
+    if (actualRank < minRank) {
+      process.exitCode = 1;
+      return;
+    }
   }
 
   if (flags['fail-on']) {
@@ -233,7 +300,7 @@ function ensureBackupGitignored(rootDir) {
 
 function runFix(dir, flags) {
   const absRoot = path.resolve(dir);
-  const files = collectWorkspaceFiles(absRoot);
+  const { files } = collectWorkspaceFiles(absRoot);
   const workDir = fs.statSync(absRoot).isFile() ? path.dirname(absRoot) : absRoot;
   const { fixedFiles, envExample, changesSummary } = autoFixWorkspace(files);
 
@@ -244,7 +311,7 @@ function runFix(dir, flags) {
 
   console.log('RuleMint Fix Summary:');
   for (const line of changesSummary) {
-    console.log(`  - ${line}`);
+    console.log(`  - ${redactSecrets(line)}`);
   }
 
   if (!flags.write) {
@@ -253,31 +320,43 @@ function runFix(dir, flags) {
   }
 
   const noBackup = Boolean(flags['no-backup']);
+  const keepRawBackup = Boolean(flags['keep-raw-backup']);
   const backupRoot = path.join(workDir, '.rulemint-backup');
   const backupDir = path.join(backupRoot, String(Date.now()));
   if (!noBackup) {
-    fs.mkdirSync(backupRoot, { recursive: true, mode: 0o700 });
+    if (fs.existsSync(backupRoot)) {
+      if (fs.lstatSync(backupRoot).isSymbolicLink()) {
+        throw new Error(`Refusing symlink backup directory: ${backupRoot}`);
+      }
+      try {
+        fs.chmodSync(backupRoot, 0o700);
+      } catch {
+        // Ignore on unsupported filesystems
+      }
+    } else {
+      fs.mkdirSync(backupRoot, { recursive: true, mode: 0o700 });
+    }
     fs.mkdirSync(backupDir, { recursive: true, mode: 0o700 });
   }
 
   for (const item of fixedFiles) {
     if (!item.changed) continue;
     const targetPath = path.join(workDir, item.path);
+    if (fs.lstatSync(targetPath).isSymbolicLink()) {
+      throw new Error(`Refusing to modify symbolic link target: ${item.path}`);
+    }
     if (!noBackup) {
       const backupPath = path.join(backupDir, item.path);
       fs.mkdirSync(path.dirname(backupPath), { recursive: true, mode: 0o700 });
-      fs.copyFileSync(targetPath, backupPath);
-      try {
-        fs.chmodSync(backupPath, 0o600);
-      } catch {
-        // Ignore chmod unsupported filesystems
-      }
+      const origRaw = fs.readFileSync(targetPath, 'utf8');
+      const backupBody = keepRawBackup ? origRaw : redactSecrets(origRaw);
+      atomicWriteFile(backupPath, backupBody, 0o600);
     }
-    fs.writeFileSync(targetPath, item.content, 'utf8');
+    atomicWriteFile(targetPath, item.content);
   }
 
   if (envExample) {
-    fs.writeFileSync(path.join(workDir, '.env.rulemint.example'), envExample, 'utf8');
+    atomicWriteFile(path.join(workDir, '.env.rulemint.example'), envExample, 0o600);
     console.log('Created .env.rulemint.example');
   }
 
@@ -289,7 +368,11 @@ function runFix(dir, flags) {
     if (addedGitignore) {
       console.log('Added .rulemint-backup/ to .gitignore.');
     }
-    console.warn('Warning: .rulemint-backup/ retains original unredacted files; delete it once you verify the changes.');
+    console.log(
+      keepRawBackup
+        ? 'Warning: --keep-raw-backup preserved original unredacted secrets in .rulemint-backup/; remove after verification.'
+        : 'Security note: Backup files inside .rulemint-backup/ have secrets redacted automatically.'
+    );
   }
 }
 
@@ -302,13 +385,22 @@ function runCompile(specPath, flags) {
   const absSpec = path.resolve(specPath);
   const yamlText = fs.readFileSync(absSpec, 'utf8');
   const maxTokens = flags['max-tokens'] ? Number(flags['max-tokens']) : 2000;
-  const compiled = compileRuleMintSpec(yamlText, { maxTokens });
+  const strictBudget = Boolean(flags['strict-budget']);
+  const compiled = compileRuleMintSpec(yamlText, { maxTokens, strictBudget: false });
+
+  if (strictBudget && !compiled.withinBudget) {
+    console.error(
+      `Error: Max compiled file token count (${compiled.perFileMaxTokens}) exceeds strict budget (${compiled.maxTokens}).`
+    );
+    process.exitCode = 1;
+    return;
+  }
 
   const outDir = path.resolve(flags.out ? String(flags.out) : path.dirname(absSpec));
   for (const f of compiled.files) {
     const dest = path.join(outDir, f.path);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.writeFileSync(dest, f.content, 'utf8');
+    atomicWriteFile(dest, f.content);
   }
 
   console.log(`Compiled ${compiled.files.length} agent files into ${outDir}`);
@@ -321,7 +413,7 @@ function runCompile(specPath, flags) {
 }
 
 function runBudget(dir) {
-  const files = collectWorkspaceFiles(dir);
+  const { files } = collectWorkspaceFiles(dir);
   const result = analyzeWorkspace(files);
 
   console.log('\n=== RuleMint Context Token & Cost Budget ===');
@@ -342,6 +434,93 @@ function runBudget(dir) {
     console.log(`  ${m.name.padEnd(24)} $${m.blendedUsd.toFixed(2).padStart(6)}/mo  (~₩${m.blendedKrw.toLocaleString()}/mo)`);
   }
   console.log('');
+}
+
+function runDoctor(dir = '.') {
+  const absDir = path.resolve(dir);
+  const issues = [];
+  const checks = [];
+
+  const nodeMajor = Number(process.versions.node.split('.')[0]);
+  if (nodeMajor >= 18) {
+    checks.push(`PASS: Node.js v${process.versions.node} (>=18 required)`);
+  } else {
+    issues.push(`Node.js v${process.versions.node} is below supported >=18.0.0`);
+  }
+
+  const cliFile = fileURLToPath(import.meta.url);
+  const scannerFile = path.resolve(path.dirname(cliFile), '../../core/scanner.mjs');
+  if (fs.existsSync(scannerFile)) {
+    checks.push(`PASS: Core scanner available at ${scannerFile}`);
+  } else {
+    issues.push(`Core scanner missing: ${scannerFile}`);
+  }
+
+  const settingsPath = path.join(absDir, '.claude', 'settings.json');
+  if (!fs.existsSync(settingsPath)) {
+    checks.push(`INFO: No ${path.relative(absDir, settingsPath)} in workspace (runtime hooks not installed here yet)`);
+  } else {
+    try {
+      const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+      const preTool = settings.hooks?.PreToolUse;
+      const userPrompt = settings.hooks?.UserPromptSubmit;
+      if (!Array.isArray(preTool) || preTool.length === 0) {
+        issues.push('.claude/settings.json has no PreToolUse hook entries');
+      } else {
+        for (const group of preTool) {
+          for (const h of group.hooks || []) {
+            const cmd = String(h.command || '');
+            const m = cmd.match(/\bnode\s+([^\s'"]+)/);
+            if (m) {
+              const hookPath = path.resolve(absDir, m[1]);
+              if (!fs.existsSync(hookPath)) {
+                issues.push(`Configured PreToolUse hook file not found: ${m[1]}`);
+              } else {
+                checks.push(`PASS: Found PreToolUse hook ${m[1]}`);
+              }
+            }
+          }
+        }
+      }
+      if (Array.isArray(userPrompt) && userPrompt.length > 0) {
+        for (const group of userPrompt) {
+          for (const h of group.hooks || []) {
+            const cmd = String(h.command || '');
+            const m = cmd.match(/\bnode\s+([^\s'"]+)/);
+            if (m) {
+              const hookPath = path.resolve(absDir, m[1]);
+              if (!fs.existsSync(hookPath)) {
+                issues.push(`Configured UserPromptSubmit hook file not found: ${m[1]}`);
+              } else {
+                const candidateCores = [
+                  path.resolve(path.dirname(hookPath), '../core/scanner.mjs'),
+                  path.resolve(path.dirname(hookPath), '../../core/scanner.mjs')
+                ];
+                if (!candidateCores.some((p) => fs.existsSync(p))) {
+                  issues.push(`Budget hook ${m[1]} lacks core/scanner.mjs next to hooks/ (copy core/ alongside hooks/)`);
+                } else {
+                  checks.push(`PASS: Found UserPromptSubmit hook ${m[1]} + core/scanner.mjs`);
+                }
+              }
+            }
+          }
+        }
+      }
+    } catch (err) {
+      issues.push(`.claude/settings.json invalid JSON: ${err.message}`);
+    }
+  }
+
+  console.log('\n=== RuleMint Doctor ===');
+  for (const c of checks) console.log(`  ${c}`);
+  if (issues.length > 0) {
+    console.log('\nIssues Detected:');
+    for (const issue of issues) console.log(`  [FAIL] ${issue}`);
+    console.log('');
+    process.exitCode = 1;
+    return;
+  }
+  console.log('\nAll RuleMint diagnostics passed.\n');
 }
 
 function runInit(presetId = 'nextjs-ts', flags) {
@@ -392,6 +571,9 @@ try {
     case 'budget':
       runBudget(positional[1] || '.');
       break;
+    case 'doctor':
+      runDoctor(positional[1] || '.');
+      break;
     case 'init':
       runInit(positional[1] || 'nextjs-ts', flags);
       break;
@@ -404,6 +586,6 @@ try {
       process.exitCode = 2;
   }
 } catch (err) {
-  console.error(`RuleMint Error: ${err.message}`);
+  console.error(`RuleMint Error: ${redactSecrets(err.message)}`);
   process.exitCode = 2;
 }
