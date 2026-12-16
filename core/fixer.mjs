@@ -121,14 +121,18 @@ export function autoFixWorkspace(files) {
             sanitized.permissions.defaultMode = 'default';
             localChanges.push('Downgraded permissions.defaultMode bypassPermissions -> default');
           }
+          if (sanitized.permissions.dangerouslyAllowAllPermissions === true) {
+            sanitized.permissions.dangerouslyAllowAllPermissions = false;
+            localChanges.push('Disabled dangerouslyAllowAllPermissions');
+          }
           if (Array.isArray(sanitized.permissions.allow)) {
             const beforeLen = sanitized.permissions.allow.length;
+            const wildcardEntryRe =
+              /^(?:\*|(?:Bash|Write|Edit|MultiEdit|Read|WebFetch|WebSearch|NotebookEdit)\s*\(\s*\*+(?::\s*\*+)?\s*\)|mcp__[A-Za-z0-9_*-]+\s*\(\s*\*+\s*\))$/i;
             const filteredAllow = sanitized.permissions.allow.filter(
               (entry) =>
                 typeof entry !== 'string' ||
-                (!/^\*$/.test(entry.trim()) &&
-                  !/^Bash\s*\(\s*\*\s*\)$/i.test(entry.trim()) &&
-                  !entry.includes('--dangerously-skip-permissions'))
+                (!wildcardEntryRe.test(entry.trim()) && !entry.includes('--dangerously-skip-permissions'))
             );
             if (filteredAllow.length !== beforeLen) {
               sanitized.permissions.allow = filteredAllow;

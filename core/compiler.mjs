@@ -23,10 +23,18 @@ function stripInlineComment(line) {
   return line;
 }
 
-function parseScalar(raw) {
+function parseScalar(raw, lineNum = 0) {
   const s = raw.trim();
   if (!s) return '';
-  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+  const startsDouble = s.startsWith('"');
+  const startsSingle = s.startsWith("'");
+  if ((startsDouble && !s.endsWith('"')) || (startsDouble && s.length === 1)) {
+    throw new SyntaxError(`YAML error${lineNum ? ` on line ${lineNum}` : ''}: unclosed double-quoted scalar.`);
+  }
+  if ((startsSingle && !s.endsWith("'")) || (startsSingle && s.length === 1)) {
+    throw new SyntaxError(`YAML error${lineNum ? ` on line ${lineNum}` : ''}: unclosed single-quoted scalar.`);
+  }
+  if ((startsDouble && s.endsWith('"')) || (startsSingle && s.endsWith("'"))) {
     return s.slice(1, -1);
   }
   if (s === 'true') return true;
@@ -36,7 +44,10 @@ function parseScalar(raw) {
   if (s.startsWith('[') && s.endsWith(']')) {
     const inner = s.slice(1, -1).trim();
     if (!inner) return [];
-    return inner.split(',').map((item) => parseScalar(item));
+    return inner.split(',').map((item) => parseScalar(item, lineNum));
+  }
+  if (s.startsWith('[') && !s.endsWith(']')) {
+    throw new SyntaxError(`YAML error${lineNum ? ` on line ${lineNum}` : ''}: unclosed inline sequence.`);
   }
   return s;
 }
@@ -92,11 +103,11 @@ export function parseSimpleYaml(yamlText) {
         const obj = {};
         const k = itemText.slice(0, colonIdx).trim();
         const v = itemText.slice(colonIdx + 1).trim();
-        obj[k] = v === '' ? {} : parseScalar(v);
+        obj[k] = v === '' ? {} : parseScalar(v, i + 1);
         parent.push(obj);
         stack.push({ indent: indent + 1, container: obj });
       } else {
-        parent.push(parseScalar(itemText));
+        parent.push(parseScalar(itemText, i + 1));
       }
       i += 1;
       continue;
@@ -108,6 +119,9 @@ export function parseSimpleYaml(yamlText) {
     }
 
     const key = trimmed.slice(0, colonIdx).trim().replace(/^["']|["']$/g, '');
+    if (Object.prototype.hasOwnProperty.call(parent, key)) {
+      throw new SyntaxError(`YAML error on line ${i + 1}: duplicate key "${key}".`);
+    }
     const rest = trimmed.slice(colonIdx + 1).trim();
 
     if (rest === '|' || rest === '>') {
@@ -146,7 +160,7 @@ export function parseSimpleYaml(yamlText) {
       continue;
     }
 
-    parent[key] = parseScalar(rest);
+    parent[key] = parseScalar(rest, i + 1);
     i += 1;
   }
 

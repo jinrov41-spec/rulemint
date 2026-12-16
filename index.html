@@ -208,7 +208,7 @@
             <div id="panel-fix" role="tabpanel" aria-labelledby="tab-fix" hidden class="inspector-panel">
               <div class="panel-scroll">
                 <div class="subpanel-bar">
-                  <p class="muted" data-i18n="fixIntro">Strips invisible Unicode, extracts hardcoded keys to .env.rulemint.example, and tightens wildcards.</p>
+                  <p class="muted" data-i18n="fixIntro">Strips invisible Unicode, replaces hardcoded secrets with ${VAR} placeholders + .env.rulemint.example template, and tightens wildcards.</p>
                   <button type="button" id="applyFixPreviewBtn" class="btn btn-primary btn-sm" data-i18n="applyFixBtn">Apply to Workbench</button>
                 </div>
                 <div id="fixChangesList" class="changes-list"></div>
@@ -324,11 +324,11 @@
         <article class="price-card">
           <h3 data-i18n="tierFreeTitle">Open Core</h3>
           <p class="price-figure" id="priceFree">$0</p>
-          <p class="price-desc" data-i18n="tierFreeDesc">Web Workbench + Open CLI scan &amp; budget</p>
+          <p class="price-desc" data-i18n="tierFreeDesc">Web Workbench + Open CLI (scan, fix, compile, doctor)</p>
           <ul class="feature-list">
             <li data-i18n="freeF1">24 deterministic security &amp; token rules</li>
             <li data-i18n="freeF2">100% browser-local studio (CSP locked)</li>
-            <li data-i18n="freeF3">JSON &amp; Markdown audit export</li>
+            <li data-i18n="freeF3">Local CLI scan/fix/compile &amp; JSON/SARIF export</li>
           </ul>
           <a class="btn btn-outline full-width" href="#studio" data-i18n="tierFreeCta">Use Free Workbench</a>
         </article>
@@ -339,12 +339,12 @@
             <span class="badge-accent" data-i18n="popularTag">Early Launch</span>
           </div>
           <p class="price-figure"><span id="pricePro">$39</span> <span class="strike" id="strikePro">$49</span></p>
-          <p class="price-desc" data-i18n="tierProDesc">Single-developer perpetual kit + runtime safety hooks</p>
+          <p class="price-desc" data-i18n="tierProDesc">Perpetual commercial kit + fail-closed runtime safety hooks</p>
           <ul class="feature-list">
-            <li data-i18n="proF1">Redacted .rulemint-backup, .env.rulemint.example template &amp; 6-tool compile</li>
-            <li data-i18n="proF2">4 fail-closed runtime safety hooks (3 PreToolUse + 1 UserPromptSubmit)</li>
+            <li data-i18n="proF1">4 fail-closed runtime hooks (3 PreToolUse + 1 UserPromptSubmit)</li>
+            <li data-i18n="proF2">Hardened Claude settings.json + staged Git pre-commit gate</li>
             <li data-i18n="proF3">10 production stack specs (rulemint.yaml)</li>
-            <li data-i18n="proF4">Git pre-commit gate + EN/KO guides</li>
+            <li data-i18n="proF4">EN/KO setup guides + commercial single-dev license &amp; support</li>
           </ul>
           <button type="button" id="buyProBtn" class="btn btn-primary full-width checkout-trigger" data-tier="pro-global" data-i18n="buyProCta">Get Pro Toolkit</button>
           <button type="button" class="link-subbtn checkout-trigger" data-tier="pass-recurring" data-i18n="buyPassSub">Or subscribe to Monthly/Annual Policy Pass ($9/mo · $49/yr)</button>
@@ -376,15 +376,15 @@
         </details>
         <details name="faq">
           <summary data-i18n="faq2Q">What is the difference between the free workbench and Pro/Team kits?</summary>
-          <p data-i18n="faq2A">The open-source Workbench &amp; CLI give you static diagnostics, auto-fix preview, and compiler tooling. Pro adds 4 fail-closed runtime safety hooks (3 PreToolUse + 1 UserPromptSubmit, settings.hardened.json), staged Git pre-commit hook, 10 stack YAML specs, EN/KO setup guides, and commercial updates/support. Team adds 15 seats, org MCP identity policy, and GitHub SARIF workflow templates (merges are blocked when GitHub branch protection is enabled).</p>
+          <p data-i18n="faq2A">The open-source Workbench &amp; CLI give you static diagnostics, auto-fix, doctor, and compiler tooling. Pro adds 4 fail-closed runtime safety hooks (3 PreToolUse + 1 UserPromptSubmit, pattern-based defense-in-depth with settings.hardened.json), staged Git pre-commit hook, 10 stack YAML specs, EN/KO setup guides, and commercial support. Team adds 15 seats, org MCP identity policy, and GitHub SARIF workflow templates (merges are blocked when GitHub branch protection is enabled).</p>
         </details>
         <details name="faq">
           <summary data-i18n="faq3Q">How do payment receipts, VAT invoices, and refunds work?</summary>
           <p data-i18n="faq3A">Global orders via Polar/Gumroad include automated VAT/sales tax receipts. Korean orders via CTEE issue standard card sales slips. Because Pro/Team delivers source code archives immediately, refunds apply when a reproducible defect is not resolved within 48 hours.</p>
         </details>
         <details name="faq">
-          <summary data-i18n="faq4Q">Does RuleMint run on Windows, macOS, and Linux?</summary>
-          <p data-i18n="faq4A">All CLI commands and hooks are zero-dependency Node.js (&gt;=18.0.0) ESM with no native binaries—running identically on macOS, Windows (PowerShell/WSL), Linux, and GitHub Actions.</p>
+          <summary data-i18n="faq4Q">Does RuleMint run on Windows, macOS, and Linux (and is it a full OS sandbox)?</summary>
+          <p data-i18n="faq4A">All CLI commands and hooks are zero-dependency Node.js (&gt;=18.0.0) ESM running identically on macOS, Windows (PowerShell/WSL), Linux, and GitHub Actions. Runtime hooks filter known dangerous/exfiltration patterns as defense-in-depth and do not replace an OS container/sandbox.</p>
         </details>
       </div>
     </section>

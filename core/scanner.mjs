@@ -331,12 +331,18 @@ export function analyzeWorkspace(files, options = {}) {
           const serversObj = parsedJson.mcpServers || parsedJson.servers || parsedJson.mcp?.servers || {};
           for (const srv of overhead.servers) {
             const rawCfg = serversObj && typeof serversObj[srv.name] === 'object' ? serversObj[srv.name] : {};
+            const rawCommand = typeof rawCfg.command === 'string' ? rawCfg.command : '';
+            const rawArgs = Array.isArray(rawCfg.args) ? rawCfg.args.map(String) : [];
+            const rawUrl = typeof rawCfg.url === 'string' ? rawCfg.url : '';
             mcpServersAll.push({
               ...srv,
-              command: typeof rawCfg.command === 'string' ? rawCfg.command : '',
-              args: Array.isArray(rawCfg.args) ? rawCfg.args.map(String) : [],
-              url: typeof rawCfg.url === 'string' ? rawCfg.url : '',
-              file: filePath
+              command: redactSecrets(rawCommand),
+              args: rawArgs.map((a) => redactSecrets(a)),
+              url: redactSecrets(rawUrl),
+              file: filePath,
+              _rawCommand: rawCommand,
+              _rawArgs: rawArgs,
+              _rawUrl: rawUrl
             });
           }
 
@@ -495,40 +501,43 @@ export function analyzeWorkspace(files, options = {}) {
             message: `Unapproved MCP server "${srv.name}" in ${srv.file}`
           });
         } else {
-          const cmdStr = `${srv.command || ''} ${(srv.args || []).join(' ')}`.trim();
+          const srvCmd = srv._rawCommand !== undefined ? srv._rawCommand : srv.command || '';
+          const srvArgs = srv._rawArgs !== undefined ? srv._rawArgs : srv.args || [];
+          const srvUrl = srv._rawUrl !== undefined ? srv._rawUrl : srv.url || '';
+          const cmdStr = `${srvCmd} ${srvArgs.join(' ')}`.trim();
           if (UNPINNED_NPX_RE.test(cmdStr) && !/@[0-9]+\.[0-9]+\.[0-9]+/.test(cmdStr)) {
             policyViolations.push({
               type: 'unverifiedMcpIdentity',
-              message: `MCP server "${srv.name}" in ${srv.file} uses unpinned package identity (${redactSecrets(cmdStr)})`
+              message: redactSecrets(`MCP server "${srv.name}" in ${srv.file} uses unpinned package identity (${cmdStr})`)
             });
           }
-          if (srv.url && HTTP_URL_RE.test(srv.url)) {
+          if (srvUrl && HTTP_URL_RE.test(srvUrl)) {
             policyViolations.push({
               type: 'unverifiedMcpIdentity',
-              message: `MCP server "${srv.name}" in ${srv.file} uses insecure non-TLS remote URL (${srv.url})`
+              message: redactSecrets(`MCP server "${srv.name}" in ${srv.file} uses insecure non-TLS remote URL (${srvUrl})`)
             });
           }
           if (typeof matchedEntry === 'object') {
-            if (matchedEntry.command && srv.command !== matchedEntry.command) {
+            if (matchedEntry.command && srvCmd !== matchedEntry.command) {
               policyViolations.push({
                 type: 'unverifiedMcpIdentity',
-                message: `MCP "${srv.name}" command mismatch in ${srv.file} (expected ${matchedEntry.command}, got ${srv.command || 'none'})`
+                message: redactSecrets(`MCP "${srv.name}" command mismatch in ${srv.file} (expected ${matchedEntry.command}, got ${srvCmd || 'none'})`)
               });
             }
             if (Array.isArray(matchedEntry.argsIncludes)) {
-              const joined = (srv.args || []).join(' ');
+              const joined = srvArgs.join(' ');
               const missingArg = matchedEntry.argsIncludes.find((reqArg) => !joined.includes(reqArg));
               if (missingArg) {
                 policyViolations.push({
                   type: 'unverifiedMcpIdentity',
-                  message: `MCP "${srv.name}" args identity missing "${missingArg}" in ${srv.file}`
+                  message: redactSecrets(`MCP "${srv.name}" args identity missing "${missingArg}" in ${srv.file}`)
                 });
               }
             }
-            if (matchedEntry.urlPrefix && (!srv.url || !srv.url.startsWith(matchedEntry.urlPrefix))) {
+            if (matchedEntry.urlPrefix && (!srvUrl || !srvUrl.startsWith(matchedEntry.urlPrefix))) {
               policyViolations.push({
                 type: 'unverifiedMcpIdentity',
-                message: `MCP "${srv.name}" URL mismatch in ${srv.file} (expected prefix ${matchedEntry.urlPrefix})`
+                message: redactSecrets(`MCP "${srv.name}" URL mismatch in ${srv.file} (expected prefix ${matchedEntry.urlPrefix})`)
               });
             }
           }
@@ -537,8 +546,11 @@ export function analyzeWorkspace(files, options = {}) {
     }
   }
 
-  // Deterministic score & grade (never report 100/A when 0 files were scanned)
-  const unreadable = Array.isArray(options.unreadableFiles) ? options.unreadableFiles : [];
+  const sanitizedServers = mcpServersAll.map(({ _rawCommand, _rawArgs, _rawUrl, ...pub }) => pub);
+  const unreadable = (Array.isArray(options.unreadableFiles) ? options.unreadableFiles : []).map((u) => ({
+    path: redactSecrets(String(u.path || '')),
+    reason: redactSecrets(String(u.reason || ''))
+  }));
   let deduction = 0;
   const counts = { critical: 0, high: 0, medium: 0, low: 0 };
   for (const f of findings) {
@@ -582,7 +594,7 @@ export function analyzeWorkspace(files, options = {}) {
       activeServers: activeMcpCount,
       totalTokens: mcpTokens,
       hasAlwaysLoad: hasAlwaysLoadMcp,
-      servers: mcpServersAll
+      servers: sanitizedServers
     },
     monthlyCost,
     policyViolations
