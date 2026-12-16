@@ -9,7 +9,7 @@ Audit `CLAUDE.md`, `AGENTS.md`, `.cursor/rules/*.mdc`, `.cursorrules`, `SKILL.md
 - Mirror (GitHub Pages): `https://jinrov41-spec.github.io/rulemint/`
 - Deploy on Vercel in 1 click: [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/jinrov41-spec/rulemint)
 
-Open DevTools → **Network** tab while scanning or dropping local files: the Workbench processes inputs strictly in browser memory with **0 outbound requests** (`connect-src 'none'`).
+Open DevTools → **Network** tab while scanning or dropping local files: the Workbench processes audit inputs strictly in browser memory with **0 outbound audit-input requests** (`connect-src 'none'`; optional Team GitHub Actions SARIF CI is user-enabled).
 
 ## Quick CLI Usage (Node 18+)
 

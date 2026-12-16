@@ -159,15 +159,30 @@ function loadPolicy(policyPath) {
 }
 
 function atomicWriteFile(targetPath, content, mode = undefined) {
+  let effectiveMode = mode;
   if (fs.existsSync(targetPath)) {
     const lst = fs.lstatSync(targetPath);
     if (lst.isSymbolicLink()) {
       throw new Error(`Refusing to overwrite symbolic link: ${targetPath}`);
     }
+    if (effectiveMode === undefined) {
+      effectiveMode = lst.mode & 0o777;
+    }
   }
   const dir = path.dirname(targetPath);
   const tmpPath = path.join(dir, `.${path.basename(targetPath)}.rulemint-tmp-${process.pid}-${Date.now()}`);
-  fs.writeFileSync(tmpPath, content, mode ? { encoding: 'utf8', mode } : { encoding: 'utf8' });
+  fs.writeFileSync(
+    tmpPath,
+    content,
+    effectiveMode !== undefined ? { encoding: 'utf8', mode: effectiveMode } : { encoding: 'utf8' }
+  );
+  if (effectiveMode !== undefined) {
+    try {
+      fs.chmodSync(tmpPath, effectiveMode);
+    } catch {
+      // Ignore on unsupported filesystems
+    }
+  }
   fs.renameSync(tmpPath, targetPath);
 }
 
@@ -179,7 +194,7 @@ Usage:
   rulemint fix [dir] [--dry-run] [--write] [--no-backup] [--keep-raw-backup]
   rulemint compile <spec.yaml> [--out <dir>] [--max-tokens <n>] [--strict-budget]
   rulemint budget [dir]
-  rulemint doctor [dir]
+  rulemint doctor [dir] [--require-hooks]
   rulemint init [preset] [--out <dir>]
   rulemint presets
   rulemint --help | --version
@@ -436,10 +451,11 @@ function runBudget(dir) {
   console.log('');
 }
 
-function runDoctor(dir = '.') {
+function runDoctor(dir = '.', flags = {}) {
   const absDir = path.resolve(dir);
   const issues = [];
   const checks = [];
+  const requireHooks = Boolean(flags['require-hooks']);
 
   const nodeMajor = Number(process.versions.node.split('.')[0]);
   if (nodeMajor >= 18) {
@@ -456,38 +472,82 @@ function runDoctor(dir = '.') {
     issues.push(`Core scanner missing: ${scannerFile}`);
   }
 
+  const requiredPreHooks = [
+    'block-destructive-bash.mjs',
+    'block-secret-exfil.mjs',
+    'protect-sensitive-paths.mjs'
+  ];
+  const requiredMatcherTokens = ['Bash', 'PowerShell', 'Read', 'Edit', 'Write', 'Grep', 'Glob', 'mcp__'];
+
   const settingsPath = path.join(absDir, '.claude', 'settings.json');
   if (!fs.existsSync(settingsPath)) {
-    checks.push(`INFO: No ${path.relative(absDir, settingsPath)} in workspace (runtime hooks not installed here yet)`);
+    const msg = `No ${path.relative(absDir, settingsPath)} in workspace (runtime hooks not installed here yet)`;
+    if (requireHooks) {
+      issues.push(`${msg} [--require-hooks enabled]`);
+    } else {
+      checks.push(`INFO: ${msg}`);
+    }
   } else {
     try {
       const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
       const preTool = settings.hooks?.PreToolUse;
       const userPrompt = settings.hooks?.UserPromptSubmit;
+      const seenPreScripts = new Set();
+      const seenMatchers = [];
+      let allHooksFailClosed = true;
+
       if (!Array.isArray(preTool) || preTool.length === 0) {
         issues.push('.claude/settings.json has no PreToolUse hook entries');
+        allHooksFailClosed = false;
       } else {
         for (const group of preTool) {
+          if (group.matcher) seenMatchers.push(String(group.matcher));
           for (const h of group.hooks || []) {
+            if (h.onFailure !== 'block') {
+              allHooksFailClosed = false;
+              issues.push(`PreToolUse hook "${h.command || 'unknown'}" lacks "onFailure": "block"`);
+            }
             const cmd = String(h.command || '');
             const m = cmd.match(/\bnode\s+([^\s'"]+)/);
             if (m) {
+              seenPreScripts.add(path.basename(m[1]));
               const hookPath = path.resolve(absDir, m[1]);
               if (!fs.existsSync(hookPath)) {
                 issues.push(`Configured PreToolUse hook file not found: ${m[1]}`);
               } else {
-                checks.push(`PASS: Found PreToolUse hook ${m[1]}`);
+                checks.push(`PASS: Found PreToolUse hook ${m[1]} (onFailure: ${h.onFailure || 'unset'})`);
               }
             }
           }
         }
+        for (const reqScript of requiredPreHooks) {
+          if (!seenPreScripts.has(reqScript)) {
+            issues.push(`Missing required PreToolUse hook: ${reqScript}`);
+          }
+        }
+        const combinedMatcher = seenMatchers.join('|');
+        const missingMatchers = requiredMatcherTokens.filter((tok) => !combinedMatcher.includes(tok));
+        if (missingMatchers.length > 0) {
+          issues.push(`PreToolUse matcher missing required tool coverage: ${missingMatchers.join(', ')}`);
+        } else {
+          checks.push(`PASS: PreToolUse matcher covers Bash/PowerShell/Read/Edit/Write/Grep/Glob/mcp__`);
+        }
       }
-      if (Array.isArray(userPrompt) && userPrompt.length > 0) {
+
+      if (!Array.isArray(userPrompt) || userPrompt.length === 0) {
+        issues.push('.claude/settings.json lacks UserPromptSubmit budget hook (enforce-context-budget.mjs)');
+      } else {
+        let foundBudget = false;
         for (const group of userPrompt) {
           for (const h of group.hooks || []) {
+            if (h.onFailure !== 'block') {
+              allHooksFailClosed = false;
+              issues.push(`UserPromptSubmit hook "${h.command || 'unknown'}" lacks "onFailure": "block"`);
+            }
             const cmd = String(h.command || '');
             const m = cmd.match(/\bnode\s+([^\s'"]+)/);
             if (m) {
+              if (path.basename(m[1]) === 'enforce-context-budget.mjs') foundBudget = true;
               const hookPath = path.resolve(absDir, m[1]);
               if (!fs.existsSync(hookPath)) {
                 issues.push(`Configured UserPromptSubmit hook file not found: ${m[1]}`);
@@ -499,15 +559,22 @@ function runDoctor(dir = '.') {
                 if (!candidateCores.some((p) => fs.existsSync(p))) {
                   issues.push(`Budget hook ${m[1]} lacks core/scanner.mjs next to hooks/ (copy core/ alongside hooks/)`);
                 } else {
-                  checks.push(`PASS: Found UserPromptSubmit hook ${m[1]} + core/scanner.mjs`);
+                  checks.push(`PASS: Found UserPromptSubmit hook ${m[1]} + core/scanner.mjs (onFailure: ${h.onFailure || 'unset'})`);
                 }
               }
             }
           }
         }
+        if (!foundBudget) {
+          issues.push('UserPromptSubmit does not invoke enforce-context-budget.mjs');
+        }
+      }
+
+      if (allHooksFailClosed) {
+        checks.push('PASS: Fail-closed "onFailure": "block" configured on all hooks (requires Claude Code >=2.1.295)');
       }
     } catch (err) {
-      issues.push(`.claude/settings.json invalid JSON: ${err.message}`);
+      issues.push(`.claude/settings.json invalid JSON: ${redactSecrets(err.message)}`);
     }
   }
 
@@ -572,7 +639,7 @@ try {
       runBudget(positional[1] || '.');
       break;
     case 'doctor':
-      runDoctor(positional[1] || '.');
+      runDoctor(positional[1] || '.', flags);
       break;
     case 'init':
       runInit(positional[1] || 'nextjs-ts', flags);

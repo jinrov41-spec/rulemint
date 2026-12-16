@@ -58,7 +58,7 @@ export function toSarif(analysisResult, toolVersion = '1.0.1') {
             {
               physicalLocation: {
                 artifactLocation: {
-                  uri: f.file.replace(/^\.\//, '')
+                  uri: redactSecrets(String(f.file || '')).replace(/^\.\//, '')
                 },
                 region: {
                   startLine: Math.max(1, Number(f.line) || 1)

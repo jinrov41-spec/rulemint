@@ -1,6 +1,6 @@
 {
   "name": "rulemint",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Zero-dependency AI agent security auditor, token-bloat profiler, and cross-agent rule compiler for Claude Code, Cursor, Codex, and MCP.",
   "type": "module",
   "bin": {
