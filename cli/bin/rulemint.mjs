@@ -472,13 +472,11 @@ function runDoctor(dir = '.', flags = {}) {
     issues.push(`Core scanner missing: ${scannerFile}`);
   }
 
-  const requiredPreHooks = [
-    'block-destructive-bash.mjs',
-    'block-secret-exfil.mjs',
-    'protect-sensitive-paths.mjs'
-  ];
-  const requiredMatcherTokens = ['Bash', 'PowerShell', 'Read', 'Edit', 'Write', 'Grep', 'Glob', 'mcp__'];
-
+  const requiredPreHooks = {
+    'block-destructive-bash.mjs': ['Bash', 'PowerShell'],
+    'block-secret-exfil.mjs': ['Bash', 'PowerShell', 'mcp__'],
+    'protect-sensitive-paths.mjs': ['Read', 'Edit', 'Write', 'Grep', 'Glob', 'Bash', 'PowerShell', 'mcp__']
+  };
   const settingsPath = path.join(absDir, '.claude', 'settings.json');
   if (!fs.existsSync(settingsPath)) {
     const msg = `No ${path.relative(absDir, settingsPath)} in workspace (runtime hooks not installed here yet)`;
@@ -492,8 +490,7 @@ function runDoctor(dir = '.', flags = {}) {
       const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
       const preTool = settings.hooks?.PreToolUse;
       const userPrompt = settings.hooks?.UserPromptSubmit;
-      const seenPreScripts = new Set();
-      const seenMatchers = [];
+      const hookMatchersByScript = new Map();
       let allHooksFailClosed = true;
 
       if (!Array.isArray(preTool) || preTool.length === 0) {
@@ -501,7 +498,7 @@ function runDoctor(dir = '.', flags = {}) {
         allHooksFailClosed = false;
       } else {
         for (const group of preTool) {
-          if (group.matcher) seenMatchers.push(String(group.matcher));
+          const groupMatcher = String(group.matcher || '');
           for (const h of group.hooks || []) {
             if (h.onFailure !== 'block') {
               allHooksFailClosed = false;
@@ -510,27 +507,30 @@ function runDoctor(dir = '.', flags = {}) {
             const cmd = String(h.command || '');
             const m = cmd.match(/\bnode\s+([^\s'"]+)/);
             if (m) {
-              seenPreScripts.add(path.basename(m[1]));
+              const scriptBase = path.basename(m[1]);
+              if (!hookMatchersByScript.has(scriptBase)) hookMatchersByScript.set(scriptBase, []);
+              hookMatchersByScript.get(scriptBase).push(groupMatcher);
               const hookPath = path.resolve(absDir, m[1]);
               if (!fs.existsSync(hookPath)) {
                 issues.push(`Configured PreToolUse hook file not found: ${m[1]}`);
               } else {
-                checks.push(`PASS: Found PreToolUse hook ${m[1]} (onFailure: ${h.onFailure || 'unset'})`);
+                checks.push(`PASS: Found PreToolUse hook ${m[1]} (matcher: ${groupMatcher || 'none'}, onFailure: ${h.onFailure || 'unset'})`);
               }
             }
           }
         }
-        for (const reqScript of requiredPreHooks) {
-          if (!seenPreScripts.has(reqScript)) {
+        for (const [reqScript, reqTools] of Object.entries(requiredPreHooks)) {
+          if (!hookMatchersByScript.has(reqScript)) {
             issues.push(`Missing required PreToolUse hook: ${reqScript}`);
+            continue;
           }
-        }
-        const combinedMatcher = seenMatchers.join('|');
-        const missingMatchers = requiredMatcherTokens.filter((tok) => !combinedMatcher.includes(tok));
-        if (missingMatchers.length > 0) {
-          issues.push(`PreToolUse matcher missing required tool coverage: ${missingMatchers.join(', ')}`);
-        } else {
-          checks.push(`PASS: PreToolUse matcher covers Bash/PowerShell/Read/Edit/Write/Grep/Glob/mcp__`);
+          const boundMatcher = hookMatchersByScript.get(reqScript).join('|');
+          const missingTools = reqTools.filter((tok) => !boundMatcher.includes(tok));
+          if (missingTools.length > 0) {
+            issues.push(`Hook ${reqScript} group matcher lacks required tools: ${missingTools.join(', ')}`);
+          } else {
+            checks.push(`PASS: ${reqScript} bound to required tools (${reqTools.join(', ')})`);
+          }
         }
       }
 
@@ -571,7 +571,8 @@ function runDoctor(dir = '.', flags = {}) {
       }
 
       if (allHooksFailClosed) {
-        checks.push('PASS: Fail-closed "onFailure": "block" configured on all hooks (requires Claude Code >=2.1.295)');
+        checks.push('PASS: Fail-closed "onFailure": "block" configured on all hooks');
+        checks.push('INFO: Runtime Claude Code version (>=2.1.295 required for onFailure:"block") cannot be checked offline — verify with `claude --version`.');
       }
     } catch (err) {
       issues.push(`.claude/settings.json invalid JSON: ${redactSecrets(err.message)}`);
