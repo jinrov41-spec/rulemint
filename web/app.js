@@ -50,6 +50,7 @@ export const CHECKOUT_CONFIG = {
 
 const I18N = {
   en: {
+    skipToStudio: 'Skip to workbench',
     navStudio: 'Workbench',
     navCaps: 'Capabilities',
     navPricing: 'Pricing',
@@ -66,14 +67,20 @@ const I18N = {
     m3Label: 'Runtime Deps',
     m4Label: 'Network Egress',
     studioTitle: 'RuleMint Local Workbench',
-    studioSub: 'Select a sample, drop local config files, or edit directly. Diagnostics update in real time.',
+    studioSub: 'Choose a sample or open local config files. After editing, run the scan again.',
+    sampleGroup: 'Demo samples',
+    workspaceFilesLabel: 'Workspace files',
+    resultsViewsLabel: 'Results views',
+    findingsFilterLabel: 'Filter diagnostics',
+    fixedFilesLabel: 'Fixed output files',
+    compiledFilesLabel: 'Compiled target files',
+    scanStale: 'Changes not scanned',
     sampleBloated: 'Bloated Indie',
     samplePoisoned: 'Poisoned PR',
     sampleHardened: 'Hardened 100',
-    uploadBtn: 'Upload',
+    uploadBtn: 'Open local files',
     addFileBtn: '+ File',
-    runAuditBtn: 'Re-Scan',
-    localOnlyTag: 'LOCAL ONLY',
+    runAuditBtn: 'Re-scan',
     editorLabel: 'Active file content editor',
     tabAudit: 'Audit',
     tabFix: 'Auto-Fix',
@@ -140,6 +147,7 @@ const I18N = {
     dialogClose: 'Close'
   },
   ko: {
+    skipToStudio: '워크벤치로 건너뛰기',
     navStudio: '워크벤치',
     navCaps: '핵심 기능',
     navPricing: '가격 안내',
@@ -156,14 +164,20 @@ const I18N = {
     m3Label: '외부 의존성',
     m4Label: '외부 네트워크 전송',
     studioTitle: 'RuleMint 로컬 워크벤치',
-    studioSub: '샘플을 선택하거나 설정 파일을 드롭·편집하면 보안 진단과 토큰 비용이 즉시 계산됩니다.',
-    sampleBloated: '토큰 폭발·키 노출',
+    studioSub: '샘플을 고르거나 내 설정 파일을 여세요. 내용을 바꾼 뒤에는 다시 검사하세요.',
+    sampleGroup: '샘플',
+    workspaceFilesLabel: '작업 중인 파일',
+    resultsViewsLabel: '결과 보기',
+    findingsFilterLabel: '진단 항목 필터',
+    fixedFilesLabel: '수정된 출력 파일',
+    compiledFilesLabel: '컴파일된 출력 파일',
+    scanStale: '아직 검사하지 않은 변경사항',
+    sampleBloated: '누출·토큰 과다',
     samplePoisoned: '악성 PR 인젝션',
     sampleHardened: '최적화 100점',
     uploadBtn: '파일 불러오기',
     addFileBtn: '+ 새 파일',
     runAuditBtn: '다시 검사',
-    localOnlyTag: '100% 로컬 실행',
     editorLabel: '선택된 설정 파일 편집기',
     tabAudit: '보안·토큰 감사',
     tabFix: '자동 수정',
@@ -245,6 +259,7 @@ const state = {
   activeFixIndex: 0,
   activeCompileIndex: 0,
   activeFilter: 'all',
+  scanDirty: false,
   lastAnalysis: null,
   lastFix: null,
   lastCompiled: null
@@ -265,7 +280,10 @@ function updateEditorStatus() {
   const match = state.lastAnalysis?.tokenBreakdown?.find((b) => b.path === active.path);
   const tok = match ? match.tokens : Math.max(1, Math.round(content.length / 3.8));
   document.getElementById('editorStatusFile').textContent = active.path;
-  document.getElementById('editorStatusMeta').textContent = `${lines} lines · ~${tok.toLocaleString()} tok`;
+  document.getElementById('editorStatusMeta').textContent = state.lang === 'ko'
+    ? `${lines}줄 · 약 ${tok.toLocaleString()} 토큰`
+    : `${lines} lines · ~${tok.toLocaleString()} tok`;
+  document.getElementById('editorScanState').hidden = !state.scanDirty;
 }
 
 function applyCurrency(currency, manual = false) {
@@ -297,6 +315,11 @@ function applyLanguage(lang) {
     const key = node.getAttribute('data-i18n');
     if (dict[key]) node.textContent = dict[key];
   });
+  document.querySelectorAll('[data-i18n-aria-label]').forEach((node) => {
+    const label = dict[node.dataset.i18nAriaLabel];
+    if (label) node.setAttribute('aria-label', label);
+  });
+  updateEditorStatus();
 
   if (!state.currencyTouched) {
     applyCurrency(lang === 'ko' ? 'krw' : 'usd', false);
@@ -309,7 +332,7 @@ function applyLanguage(lang) {
   }
 }
 
-function renderFilePills() {
+function renderFilePills(focusIndex = -1) {
   const list = document.getElementById('workspaceFileList');
   list.replaceChildren();
   state.files.forEach((f, idx) => {
@@ -319,11 +342,20 @@ function renderFilePills() {
     btn.addEventListener('click', () => {
       syncEditorToState();
       state.activeFileIndex = idx;
-      renderFilePills();
+      renderFilePills(idx);
       document.getElementById('fileContentEditor').value = state.files[idx]?.content || '';
       updateEditorStatus();
     });
     list.appendChild(btn);
+  });
+  list.children[focusIndex]?.focus();
+}
+
+function selectSampleIndicator(id) {
+  if (state.sampleId === id) return;
+  state.sampleId = id;
+  document.querySelectorAll('[data-sample]').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.sample === id));
   });
 }
 
@@ -340,6 +372,7 @@ function runAnalysisAndFix() {
   state.lastAnalysis = analyzeWorkspace(state.files, { turnsPerDay });
   state.lastFix = autoFixWorkspace(state.files);
   state.activeFixIndex = 0;
+  state.scanDirty = false;
   updateEditorStatus();
   renderAllResults();
 }
@@ -438,13 +471,19 @@ function renderFindingsList() {
     (f) => state.activeFilter === 'all' || f.category === state.activeFilter
   );
 
+  const countLabel = isKo
+    ? `전체 ${state.lastAnalysis.findings.length}건 중 ${items.length}건`
+    : `${items.length} of ${state.lastAnalysis.findings.length}`;
+  const countNode = document.getElementById('findingsVisibleCount');
+  if (countNode.textContent !== countLabel) countNode.textContent = countLabel;
+
   if (items.length === 0) {
     const empty = el('div', 'finding-card');
     empty.appendChild(
       el(
         'p',
         'muted',
-        isKo ? '선택한 필터에 해당하는 문제 항목이 없습니다. 깔끔합니다!' : 'Zero findings in this filter. Workspace looks clean!'
+        isKo ? '이 필터에 해당하는 진단 항목이 없습니다.' : 'No findings match this filter.'
       )
     );
     list.appendChild(empty);
@@ -470,7 +509,7 @@ function renderFindingsList() {
   }
 }
 
-function renderFixPanel() {
+function renderFixPanel(focusIndex = -1) {
   const fix = state.lastFix;
   if (!fix) return;
   const isKo = state.lang === 'ko';
@@ -511,12 +550,13 @@ function renderFixPanel() {
     btn.setAttribute('aria-pressed', String(idx === state.activeFixIndex));
     btn.addEventListener('click', () => {
       state.activeFixIndex = idx;
-      renderFixPanel();
+      renderFixPanel(idx);
     });
     tabs.appendChild(btn);
   });
 
   codeEl.textContent = itemsToShow[state.activeFixIndex].content;
+  tabs.children[focusIndex]?.focus();
 }
 
 function renderPresetSelect() {
@@ -536,7 +576,7 @@ function renderPresetSelect() {
   }
 }
 
-function renderCompiledViewer() {
+function renderCompiledViewer(focusIndex = -1) {
   const compiled = state.lastCompiled;
   if (!compiled) return;
   const isKo = state.lang === 'ko';
@@ -560,7 +600,7 @@ function renderCompiledViewer() {
     btn.setAttribute('aria-pressed', String(idx === state.activeCompileIndex));
     btn.addEventListener('click', () => {
       state.activeCompileIndex = idx;
-      renderCompiledViewer();
+      renderCompiledViewer(idx);
     });
     tabs.appendChild(btn);
   });
@@ -568,6 +608,7 @@ function renderCompiledViewer() {
   const activeFile = compiled.files[state.activeCompileIndex];
   document.getElementById('compileActiveMeta').textContent = `${activeFile.tokens} tok`;
   document.getElementById('compileActiveCode').textContent = activeFile.content;
+  tabs.children[focusIndex]?.focus();
 }
 
 function runCompiler() {
@@ -661,6 +702,11 @@ function setupTabs() {
       }
     });
   });
+
+  return function showAuditResults() {
+    activateTab(document.getElementById('tab-audit'));
+    document.getElementById('auditResultTitle').focus();
+  };
 }
 
 function setupCheckoutDialog() {
@@ -739,7 +785,7 @@ function loadFilesIntoWorkspace(newFiles) {
 }
 
 function init() {
-  setupTabs();
+  const showAuditResults = setupTabs();
   setupCheckoutDialog();
 
   document.getElementById('langEnBtn').addEventListener('click', () => applyLanguage('en'));
@@ -757,18 +803,21 @@ function init() {
       const id = btn.dataset.sample;
       const sample = DEMO_SAMPLES[id];
       if (!sample) return;
-      state.sampleId = id;
-      document.querySelectorAll('[data-sample]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      selectSampleIndicator(id);
       loadFilesIntoWorkspace(sample.files.map((f) => ({ ...f })));
     });
   });
 
-  document.getElementById('fileInput').addEventListener('change', async (e) => {
+  const fileInput = document.getElementById('fileInput');
+  document.getElementById('chooseLocalFilesBtn').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', async (e) => {
     const selected = [...(e.target.files || [])];
     if (selected.length === 0) return;
     const loaded = await Promise.all(
       selected.map(async (f) => ({ path: f.webkitRelativePath || f.name, content: await f.text() }))
     );
+    fileInput.value = '';
+    selectSampleIndicator(null);
     loadFilesIntoWorkspace(loaded);
   });
 
@@ -784,29 +833,43 @@ function init() {
     const dropped = [...(e.dataTransfer?.files || [])];
     if (dropped.length === 0) return;
     const loaded = await Promise.all(dropped.map(async (f) => ({ path: f.name, content: await f.text() })));
+    selectSampleIndicator(null);
     loadFilesIntoWorkspace(loaded);
   });
 
-  document.getElementById('fileContentEditor').addEventListener('input', updateEditorStatus);
+  const fileEditor = document.getElementById('fileContentEditor');
+  fileEditor.addEventListener('input', () => {
+    selectSampleIndicator(null);
+    state.scanDirty = true;
+    updateEditorStatus();
+  });
 
   document.getElementById('addCustomFileBtn').addEventListener('click', () => {
     syncEditorToState();
     const newName = `CLAUDE-${state.files.length + 1}.md`;
     state.files.push({ path: newName, content: '# Custom Rule\n' });
     state.activeFileIndex = state.files.length - 1;
+    selectSampleIndicator(null);
+    state.scanDirty = true;
     renderFilePills();
-    document.getElementById('fileContentEditor').value = state.files[state.activeFileIndex].content;
+    fileEditor.value = state.files[state.activeFileIndex].content;
     updateEditorStatus();
+    fileEditor.focus();
   });
 
-  document.getElementById('runAuditBtn').addEventListener('click', runAnalysisAndFix);
+  document.getElementById('runAuditBtn').addEventListener('click', () => {
+    runAnalysisAndFix();
+    showAuditResults();
+  });
   document.getElementById('turnsSlider').addEventListener('input', renderCostBox);
   document.getElementById('modelSelect').addEventListener('change', renderCostBox);
 
   document.querySelectorAll('[data-filter]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.activeFilter = btn.dataset.filter;
-      document.querySelectorAll('[data-filter]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      document.querySelectorAll('[data-filter]').forEach((b) => {
+        b.setAttribute('aria-pressed', String(b === btn));
+      });
       renderFindingsList();
     });
   });
@@ -819,8 +882,9 @@ function init() {
   document.getElementById('applyFixPreviewBtn').addEventListener('click', () => {
     if (!state.lastFix) return;
     const updated = state.lastFix.fixedFiles.map((f) => ({ path: f.path, content: f.content }));
+    selectSampleIndicator(null);
     loadFilesIntoWorkspace(updated);
-    document.getElementById('tab-audit').click();
+    showAuditResults();
   });
 
   document.getElementById('presetSelect').addEventListener('change', (e) => {
