@@ -12,7 +12,7 @@
   <meta property="og:description" content="Audit CLAUDE.md, AGENTS.md, .cursor/rules, SKILL.md, and mcp.json locally with CSP connect-src 'none'.">
   <meta property="og:image" content="./og-card.svg">
   <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=rm-purchase-v32"></script>
 </head>
 <body>
   <a class="skip-link" href="#studio" data-i18n="skipToStudio">Skip to workbench</a>
@@ -165,6 +165,10 @@
                     <div class="audit-meta-top">
                       <h3 id="auditResultTitle" tabindex="-1" data-i18n="scoreLabel">Security &amp; Context Health</h3>
                       <p id="auditSummaryLine" class="muted"></p>
+                      <p id="auditProPath" class="audit-pro-path muted" hidden>
+                        <span data-i18n="auditProHint">Want runtime hooks or pre-commit checks in your project?</span>
+                        <a href="#proToolkitHeading" data-i18n="auditProLink">See what’s in Pro</a>
+                      </p>
                     </div>
                     <div id="severityPills" class="severity-pills"></div>
                   </div>
@@ -337,10 +341,10 @@
 
         <article class="price-card featured">
           <div class="price-card-top">
-            <h3 data-i18n="tierProTitle">RuleMint Pro</h3>
+            <h3 id="proToolkitHeading" tabindex="-1" data-i18n="tierProTitle">RuleMint Pro</h3>
             <span class="badge-accent" data-i18n="popularTag">Early Launch</span>
           </div>
-          <p class="price-figure"><span id="pricePro">$39</span> <span class="strike" id="strikePro">$49</span></p>
+          <p class="price-figure"><span id="pricePro">$39</span> <span class="strike" id="strikePro">$49</span> <span class="price-purchase-type" data-i18n="proPurchaseType">One-time purchase</span></p>
           <p class="price-desc" data-i18n="tierProDesc">Perpetual commercial kit + fail-closed runtime safety hooks</p>
           <ul class="feature-list">
             <li data-i18n="proF1">4 fail-closed runtime hooks (3 PreToolUse + 1 UserPromptSubmit)</li>
@@ -349,7 +353,7 @@
             <li data-i18n="proF4">EN/KO setup guides + commercial single-dev license &amp; support</li>
           </ul>
           <button type="button" id="buyProBtn" class="btn btn-primary full-width checkout-trigger" data-tier="pro-global" data-i18n="buyProCta">Get Pro Toolkit</button>
-          <button type="button" class="link-subbtn checkout-trigger" data-tier="pass-recurring" data-i18n="buyPassSub">Or subscribe to Monthly/Annual Policy Pass ($9/mo · $49/yr)</button>
+          <button type="button" class="link-subbtn checkout-trigger" data-tier="pass-recurring" data-i18n="buyPassSub">Optional Policy Pass · US$9/month</button>
         </article>
 
         <article class="price-card">

@@ -27,8 +27,8 @@ export const CHECKOUT_CONFIG = {
   },
   'pass-recurring': {
     url: 'https://buy.polar.sh/polar_cl_bZQfZ1XL9wblpZHK3vPBySfRVJgnJ0XQfAnEW16ITix',
-    title: { en: 'RuleMint Policy & Signature Pass ($9/mo or $49/yr)', ko: 'RuleMint 월간/연간 정책 업데이트 패스 ($9/월 · $49/년)' },
-    price: '$9/month or $49/year',
+    title: { en: 'RuleMint Policy & Signature Pass (US$9/month)', ko: 'RuleMint 정책 업데이트 패스 (US$9/월)' },
+    price: 'US$9/month',
     archive: 'Monthly MCP Signatures, Model Benchmarks & Stack Presets',
     platform: 'Polar.sh Subscription'
   },
@@ -87,6 +87,8 @@ const I18N = {
     tabCompile: 'Compiler',
     tabExport: 'Export',
     scoreLabel: 'Security & Context Health',
+    auditProHint: 'Want runtime hooks or pre-commit checks in your project?',
+    auditProLink: 'See what’s in Pro',
     turnsLabel: 'Turns/day',
     modelLabel: 'Model',
     findingsHeading: 'Diagnostics',
@@ -127,7 +129,8 @@ const I18N = {
     proF3: '10 production stack specs (rulemint.yaml)',
     proF4: 'EN/KO setup guides + commercial single-dev license & support',
     buyProCta: 'Get Pro Toolkit',
-    buyPassSub: 'Or subscribe to Monthly/Annual Policy Pass ($9/mo · $49/yr)',
+    proPurchaseType: 'One-time purchase',
+    buyPassSub: 'Optional Policy Pass · US$9/month',
     tierTeamTitle: 'Team & Agency',
     tierTeamDesc: 'Up to 15 developer seats + commercial client rights',
     teamF1: 'Full Pro Toolkit for up to 15 seats',
@@ -184,6 +187,8 @@ const I18N = {
     tabCompile: '컴파일러',
     tabExport: '내보내기',
     scoreLabel: '보안 및 컨텍스트 건전성',
+    auditProHint: '프로젝트에 실행 훅이나 커밋 전 검사를 붙이고 싶다면',
+    auditProLink: 'Pro 구성 보기',
     turnsLabel: '하루 턴 수',
     modelLabel: '모델',
     findingsHeading: '진단 항목',
@@ -224,7 +229,8 @@ const I18N = {
     proF3: '실전 스택 YAML 프리셋 10종 (rulemint.yaml)',
     proF4: '한/영 상세 운영 가이드 + 1인 상업 라이선스 & 우선 지원',
     buyProCta: 'Pro 툴킷 구매하기',
-    buyPassSub: '또는 월간/연간 정책 업데이트 패스 ($9/월 · $49/년)',
+    proPurchaseType: '1회 구매',
+    buyPassSub: '선택형 정책 업데이트 구독 · US$9/월',
     tierTeamTitle: 'Team & 에이전시',
     tierTeamDesc: '최대 15인 팀 라이선스 + 고객사 납품 상업권',
     teamF1: '최대 15석 전체 Pro 툴킷 구성품 제공',
@@ -389,6 +395,8 @@ function renderAuditPanel() {
   const isKo = state.lang === 'ko';
 
   document.getElementById('auditCountBadge').textContent = String(res.summary.totalFindings);
+  const auditProPath = document.getElementById('auditProPath');
+  if (auditProPath) auditProPath.hidden = res.summary.filesScanned === 0;
 
   const ring = document.getElementById('scoreRing');
   ring.dataset.grade = res.grade;

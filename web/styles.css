@@ -769,6 +769,21 @@
     font-size: 0.8rem;
   }
 
+  .audit-pro-path {
+    margin-block-start: 0.4rem;
+    text-wrap: pretty;
+  }
+
+  .audit-pro-path a {
+    display: inline-block;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  #proToolkitHeading {
+    scroll-margin-block-start: 0.5rem;
+  }
+
   .severity-pills {
     display: flex;
     flex-wrap: wrap;
@@ -1144,6 +1159,15 @@
     font-weight: 500;
   }
 
+  .price-purchase-type {
+    margin-inline-start: 0.35rem;
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 500;
+    letter-spacing: normal;
+    white-space: nowrap;
+  }
+
   .price-desc {
     color: var(--muted);
     font-size: 0.86rem;
@@ -1400,9 +1424,22 @@
       padding: 0.75rem;
     }
 
+    #buyProBtn {
+      min-block-size: 44px;
+    }
+
     .audit-hero-row {
       gap: 0.55rem 0.75rem;
       padding: 0.65rem;
+    }
+
+    .audit-pro-path a {
+      display: flex;
+      align-items: center;
+      inline-size: fit-content;
+      min-inline-size: 44px;
+      min-block-size: 44px;
+      font-size: 0.875rem;
     }
 
     .gauge-wrap {
