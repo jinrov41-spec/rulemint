@@ -1,4 +1,4 @@
-# RuleMint CLI (`v1.0.0`)
+# RuleMint CLI (`v1.0.1`)
 
 Zero-dependency AI agent security auditor, token-bloat profiler, and cross-agent rule compiler for **Claude Code**, **Cursor**, **OpenAI Codex**, **GitHub Copilot**, **Windsurf**, and **MCP**.
 
