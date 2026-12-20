@@ -18,7 +18,7 @@
     --text-dark: #fafafa;
     --muted-light: #52525b;
     --muted-dark: #a1a1aa;
-    --accent-light: #059669;
+    --accent-light: #047857;
     --accent-dark: #10b981;
     --accent-soft-light: #ecfdf5;
     --accent-soft-dark: #052e1f;
@@ -26,7 +26,7 @@
     --accent-text-dark: #022c22;
     --danger-light: #dc2626;
     --danger-dark: #f87171;
-    --warn-light: #d97706;
+    --warn-light: #92510b;
     --warn-dark: #fbbf24;
     --grid-dot-light: rgba(9, 9, 11, 0.06);
     --grid-dot-dark: rgba(250, 250, 250, 0.055);
@@ -87,6 +87,7 @@
     --radius-sm: 6px;
     --radius-md: 10px;
     --radius-lg: 14px;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   }
 }
 
@@ -94,6 +95,7 @@
   html {
     box-sizing: border-box;
     scroll-behavior: smooth;
+    scroll-padding-block-start: 4.5rem;
   }
 
   body {
@@ -265,12 +267,13 @@
   }
 
   .hero h1 {
-    font-size: clamp(2rem, 4.2vw, 3.15rem);
+    font-size: clamp(1.95rem, 4.2vw, 3.15rem);
     font-weight: 750;
     line-height: 1.12;
     letter-spacing: -0.035em;
-    max-inline-size: 20ch;
+    max-inline-size: 26ch;
     margin-block-end: 0.9rem;
+    text-wrap: balance;
   }
 
   .hero-sub {
@@ -404,13 +407,38 @@
     inline-size: 100%;
   }
 
-  .btn:focus-visible,
-  [role="tab"]:focus-visible,
-  summary:focus-visible,
-  .seg-btn:focus-visible,
-  .filter-chip:focus-visible {
+  .skip-link {
+    position: fixed;
+    z-index: 100;
+    inset: 0.5rem auto auto 1rem;
+    padding: 0.55rem 0.8rem;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    transform: translateY(calc(-100% - 1rem));
+  }
+
+  .skip-link:focus {
+    transform: none;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+
+  .ide-window :is(.file-pill, [role="tab"], .sample-control .seg-btn, .viewer-pre):focus-visible,
+  .inspector-panel:focus-visible {
+    outline-offset: -3px;
+  }
+
+  #auditResultTitle {
+    scroll-margin-block-start: 0.5rem;
+  }
+
+  #auditResultTitle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 2px;
   }
 
   .workbench-section {
@@ -433,14 +461,6 @@
     margin-block-end: 0.25rem;
   }
 
-  #fileInput {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
   .ide-window {
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
@@ -452,33 +472,55 @@
   .ide-topbar {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.65rem 0.9rem;
+    gap: 0.85rem 1rem;
+    padding: 0.8rem 1rem;
     border-block-end: 1px solid var(--border);
     background-color: var(--surface-sub);
   }
 
-  .ide-topbar-left,
+  .ide-topbar-left {
+    display: grid;
+    gap: 0.25rem;
+    min-inline-size: 0;
+  }
+
+  .toolbar-label {
+    color: var(--muted);
+    font-size: 0.77rem;
+    font-weight: 650;
+  }
+
+  .sample-control {
+    min-inline-size: 0;
+    justify-self: start;
+  }
+
   .ide-topbar-right {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.45rem;
   }
 
-  .window-dots {
-    display: inline-flex;
-    gap: 5px;
-    margin-inline-end: 0.25rem;
+  .ide-topbar :is(button, .seg-btn) {
+    min-block-size: 2.5rem;
+    white-space: normal;
   }
 
-  .window-dots span {
-    inline-size: 9px;
-    block-size: 9px;
-    border-radius: 50%;
-    background-color: var(--border-strong);
+  .ide-topbar button {
+    transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 130ms var(--ease-out);
+  }
+
+  .ide-topbar button:active {
+    transform: scale(0.98);
+  }
+
+  @media (hover: hover) {
+    #runAuditBtn:hover {
+      background-color: color-mix(in srgb, var(--accent) 88%, var(--text));
+    }
   }
 
   .ide-split {
@@ -543,7 +585,8 @@
   }
 
   .code-editor:focus {
-    outline: none;
+    outline: 2px solid var(--accent);
+    outline-offset: -3px;
   }
 
   .yaml-editor {
@@ -556,9 +599,9 @@
 
   .editor-statusbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
+    gap: 0.2rem 0.7rem;
     padding: 0.35rem 0.75rem;
     border-block-start: 1px solid var(--border);
     background-color: var(--surface-sub);
@@ -566,6 +609,18 @@
     font-size: 0.72rem;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
+  }
+
+  #editorStatusFile {
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+
+  .scan-state {
+    margin-inline-start: auto;
+    color: var(--warn);
+    font-family: var(--font-sans);
+    font-weight: 650;
   }
 
   .status-local {
@@ -634,6 +689,7 @@
     max-block-size: 520px;
     overflow-y: auto;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.9rem;
     align-content: start;
   }
@@ -662,7 +718,7 @@
 
   .gauge-arc {
     stroke: var(--accent);
-    transition: stroke-dashoffset 260ms ease, stroke 200ms ease;
+    transition: stroke-dashoffset 220ms var(--ease-out), stroke 150ms var(--ease-out);
   }
 
   .gauge-wrap:has([data-grade="F"]) .gauge-arc,
@@ -699,7 +755,7 @@
 
   .audit-meta-col {
     flex: 1;
-    min-inline-size: 200px;
+    min-inline-size: 0;
     display: grid;
     gap: 0.5rem;
   }
@@ -711,6 +767,21 @@
 
   .audit-meta-top p {
     font-size: 0.8rem;
+  }
+
+  .audit-pro-path {
+    margin-block-start: 0.4rem;
+    text-wrap: pretty;
+  }
+
+  .audit-pro-path a {
+    display: inline-block;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  #proToolkitHeading {
+    scroll-margin-block-start: 0.5rem;
   }
 
   .severity-pills {
@@ -791,8 +862,21 @@
     gap: 0.5rem;
   }
 
+  .findings-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.55rem;
+  }
+
   .findings-toolbar h3 {
-    font-size: 0.88rem;
+    font-size: 0.98rem;
+  }
+
+  .findings-count {
+    font-size: 0.76rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
   }
 
   .filter-bar {
@@ -805,14 +889,15 @@
     border: 1px solid var(--border);
     background-color: var(--surface);
     color: var(--muted);
-    padding: 0.2rem 0.55rem;
+    padding: 0.3rem 0.65rem;
+    min-block-size: 2rem;
     border-radius: 999px;
-    font-size: 0.75rem;
+    font-size: 0.78rem;
     font-weight: 600;
     cursor: pointer;
   }
 
-  .filter-chip.is-active {
+  .filter-chip[aria-pressed="true"] {
     border-color: var(--accent);
     color: var(--accent);
     background-color: var(--accent-soft);
@@ -840,15 +925,20 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.45rem;
-    margin-block-end: 0.25rem;
-    font-size: 0.84rem;
+    margin-block-end: 0.35rem;
+    font-size: 0.88rem;
+  }
+
+  .finding-top strong {
+    overflow-wrap: anywhere;
   }
 
   .finding-loc {
     font-family: var(--font-mono);
     font-size: 0.74rem;
     color: var(--muted);
-    margin-inline-start: auto;
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
   }
 
   .finding-snippet {
@@ -863,8 +953,9 @@
   }
 
   .finding-fix {
-    font-size: 0.79rem;
+    font-size: 0.83rem;
     color: var(--muted);
+    overflow-wrap: anywhere;
   }
 
   .subpanel-bar {
@@ -946,6 +1037,7 @@
   }
 
   .code-viewer-head .pane-tabs {
+    min-inline-size: 0;
     border-block-end: 0;
   }
 
@@ -1065,6 +1157,15 @@
     color: var(--muted);
     font-size: 0.95rem;
     font-weight: 500;
+  }
+
+  .price-purchase-type {
+    margin-inline-start: 0.35rem;
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 500;
+    letter-spacing: normal;
+    white-space: nowrap;
   }
 
   .price-desc {
@@ -1203,6 +1304,7 @@
   @media (max-width: 920px) {
     .ide-split {
       grid-template-columns: minmax(0, 1fr);
+      min-block-size: 0;
     }
 
     .workspace-pane {
@@ -1211,20 +1313,179 @@
     }
 
     .code-editor {
-      min-block-size: 240px;
+      min-block-size: 10rem;
+      flex: auto;
+    }
+
+    .workspace-pane > .code-editor {
+      block-size: 12rem;
+    }
+
+    .panel-scroll {
+      max-block-size: none;
+      overflow-y: visible;
     }
 
     .main-nav {
       display: none;
     }
 
-    .metric-strip > div {
-      border-inline-end: 0;
-      border-block-end: 1px solid var(--border);
+    .metric-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .metric-strip > div:last-child {
-      border-block-end: 0;
+    .metric-strip > div:nth-child(even) {
+      border-inline-end: 0;
+    }
+
+    .metric-strip > div:nth-child(-n+2) {
+      border-block-end: 1px solid var(--border);
+    }
+  }
+
+  @media (max-width: 600px) {
+    .container {
+      inline-size: min(1180px, 100% - 1.25rem);
+    }
+
+    .hero {
+      padding-block: 2rem 1.45rem;
+    }
+
+    .hero-sub {
+      margin-block-end: 1.05rem;
+    }
+
+    .hero-cta-row {
+      margin-block-end: 1.2rem;
+    }
+
+    .workbench-section {
+      padding-block: 1.75rem 2.2rem;
+    }
+
+    .ide-topbar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      padding: 0.65rem;
+    }
+
+    .sample-control {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      justify-self: stretch;
+    }
+
+    .sample-control .seg-btn {
+      line-height: 1.25;
+      text-align: center;
+      padding-inline: 0.3rem;
+      word-break: keep-all;
+    }
+
+    .ide-topbar-right {
+      display: grid;
+      grid-template-columns: 1.35fr 0.8fr 0.9fr;
+      align-items: stretch;
+    }
+
+    .ide-topbar :is(button, .seg-btn),
+    .file-pill,
+    .inspector-tablist [role="tab"],
+    .filter-chip {
+      min-block-size: 44px;
+    }
+
+    .ide-topbar-right button {
+      padding-inline: 0.3rem;
+      line-height: 1.2;
+    }
+
+    .workspace-pane > .code-editor {
+      min-block-size: 8rem;
+      block-size: 9rem;
+      font-size: max(1rem, 16px);
+    }
+
+    .inspector-tablist {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      padding: 0.2rem 0.35rem;
+    }
+
+    .inspector-tablist [role="tab"] {
+      justify-content: center;
+      padding: 0.5rem 0.25rem;
+      text-align: center;
+      white-space: normal;
+    }
+
+    .panel-scroll {
+      padding: 0.75rem;
+    }
+
+    #buyProBtn {
+      min-block-size: 44px;
+    }
+
+    .audit-hero-row {
+      gap: 0.55rem 0.75rem;
+      padding: 0.65rem;
+    }
+
+    .audit-pro-path a {
+      display: flex;
+      align-items: center;
+      inline-size: fit-content;
+      min-inline-size: 44px;
+      min-block-size: 44px;
+      font-size: 0.875rem;
+    }
+
+    .gauge-wrap {
+      inline-size: 66px;
+      block-size: 66px;
+    }
+
+    .radial-gauge {
+      block-size: 100%;
+    }
+
+    .cost-controls {
+      display: grid;
+      gap: 0.4rem;
+    }
+
+    .cost-controls label:first-child {
+      flex-wrap: wrap;
+    }
+
+    .yaml-editor {
+      font-size: 1rem;
+    }
+
+    .code-viewer-head {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .code-viewer-head .pane-tabs {
+      flex: 1 1 10rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    .ide-topbar button,
+    .gauge-arc {
+      transition: none;
+    }
+
+    .ide-topbar button:active {
+      transform: none;
     }
   }
 }

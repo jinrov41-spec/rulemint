@@ -12,9 +12,10 @@
   <meta property="og:description" content="Audit CLAUDE.md, AGENTS.md, .cursor/rules, SKILL.md, and mcp.json locally with CSP connect-src 'none'.">
   <meta property="og:image" content="./og-card.svg">
   <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=rm-purchase-v32"></script>
 </head>
 <body>
+  <a class="skip-link" href="#studio" data-i18n="skipToStudio">Skip to workbench</a>
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="#top" aria-label="RuleMint home">
@@ -90,60 +91,58 @@
       </div>
     </section>
 
-    <section id="studio" class="workbench-section container" aria-labelledby="studioHeading">
+    <section id="studio" class="workbench-section container" aria-labelledby="studioHeading" tabindex="-1">
       <div class="section-header-row">
         <div>
           <h2 id="studioHeading" data-i18n="studioTitle">RuleMint Local Workbench</h2>
-          <p class="muted" data-i18n="studioSub">Select a sample, drop local config files, or edit directly. Diagnostics update in real time.</p>
+          <p class="muted" data-i18n="studioSub">Choose a sample or open local config files. After editing, run the scan again.</p>
         </div>
       </div>
 
       <div class="ide-window">
         <div class="ide-topbar">
           <div class="ide-topbar-left">
-            <div class="window-dots" aria-hidden="true">
-              <span></span><span></span><span></span>
-            </div>
-            <div class="seg-control" role="group" aria-label="Demo samples">
-              <button type="button" class="seg-btn is-active" data-sample="bloated-indie" data-i18n="sampleBloated">Bloated Indie</button>
-              <button type="button" class="seg-btn" data-sample="poisoned-pr" data-i18n="samplePoisoned">Poisoned PR</button>
-              <button type="button" class="seg-btn" data-sample="hardened-pro" data-i18n="sampleHardened">Hardened 100</button>
+            <span id="sampleLabel" class="toolbar-label" data-i18n="sampleGroup">Demo samples</span>
+            <div class="seg-control sample-control" role="group" aria-labelledby="sampleLabel">
+              <button type="button" class="seg-btn" data-sample="bloated-indie" aria-pressed="true" data-i18n="sampleBloated">Bloated Indie</button>
+              <button type="button" class="seg-btn" data-sample="poisoned-pr" aria-pressed="false" data-i18n="samplePoisoned">Poisoned PR</button>
+              <button type="button" class="seg-btn" data-sample="hardened-pro" aria-pressed="false" data-i18n="sampleHardened">Hardened 100</button>
             </div>
           </div>
           <div class="ide-topbar-right">
-            <label class="btn btn-ghost-sm" for="fileInput" data-i18n="uploadBtn">Upload</label>
-            <input id="fileInput" type="file" multiple accept=".md,.mdc,.json,.yaml,.yml,.txt,.cursorrules,.windsurfrules">
+            <button type="button" id="chooseLocalFilesBtn" class="btn btn-outline btn-sm" data-i18n="uploadBtn">Open local files</button>
+            <input id="fileInput" type="file" multiple accept=".md,.mdc,.json,.yaml,.yml,.txt,.cursorrules,.windsurfrules" hidden>
             <button type="button" id="addCustomFileBtn" class="btn btn-ghost-sm" data-i18n="addFileBtn">+ File</button>
-            <button type="button" id="runAuditBtn" class="btn btn-primary btn-sm" data-i18n="runAuditBtn">Re-Scan</button>
+            <button type="button" id="runAuditBtn" class="btn btn-primary btn-sm" data-i18n="runAuditBtn">Re-scan</button>
           </div>
         </div>
 
         <div class="ide-split">
-          <div id="dropZone" class="workspace-pane" tabindex="0">
-            <div class="pane-tabs" id="workspaceFileList" role="group" aria-label="Workspace files"></div>
+          <div id="dropZone" class="workspace-pane">
+            <div class="pane-tabs" id="workspaceFileList" role="group" aria-label="Workspace files" data-i18n-aria-label="workspaceFilesLabel"></div>
             <label class="sr-only" for="fileContentEditor" data-i18n="editorLabel">Active file content editor</label>
-            <textarea id="fileContentEditor" class="code-editor" spellcheck="false" aria-label="Active file content"></textarea>
+            <textarea id="fileContentEditor" class="code-editor" spellcheck="false" aria-describedby="editorScanState"></textarea>
             <div class="editor-statusbar">
               <span id="editorStatusFile">CLAUDE.md</span>
               <span id="editorStatusMeta">0 lines · 0 tok</span>
-              <span class="status-local" data-i18n="localOnlyTag">LOCAL ONLY</span>
+              <span id="editorScanState" class="scan-state" hidden data-i18n="scanStale">Changes not scanned</span>
             </div>
           </div>
 
           <div class="inspector-pane">
-            <div class="inspector-tablist" role="tablist" aria-label="Inspector views">
-              <button type="button" role="tab" id="tab-audit" aria-selected="true" tabindex="0" data-panel="panel-audit">
+            <div class="inspector-tablist" role="tablist" aria-label="Results views" data-i18n-aria-label="resultsViewsLabel">
+              <button type="button" role="tab" id="tab-audit" aria-controls="panel-audit" aria-selected="true" tabindex="0" data-panel="panel-audit">
                 <span data-i18n="tabAudit">Audit</span>
                 <span id="auditCountBadge" class="tab-count">0</span>
               </button>
-              <button type="button" role="tab" id="tab-fix" aria-selected="false" tabindex="-1" data-panel="panel-fix">
+              <button type="button" role="tab" id="tab-fix" aria-controls="panel-fix" aria-selected="false" tabindex="-1" data-panel="panel-fix">
                 <span data-i18n="tabFix">Auto-Fix</span>
                 <span id="fixCountBadge" class="tab-count">0</span>
               </button>
-              <button type="button" role="tab" id="tab-compile" aria-selected="false" tabindex="-1" data-panel="panel-compile">
+              <button type="button" role="tab" id="tab-compile" aria-controls="panel-compile" aria-selected="false" tabindex="-1" data-panel="panel-compile">
                 <span data-i18n="tabCompile">Compiler</span>
               </button>
-              <button type="button" role="tab" id="tab-export" aria-selected="false" tabindex="-1" data-panel="panel-export">
+              <button type="button" role="tab" id="tab-export" aria-controls="panel-export" aria-selected="false" tabindex="-1" data-panel="panel-export">
                 <span data-i18n="tabExport">Export</span>
               </button>
             </div>
@@ -164,8 +163,12 @@
 
                   <div class="audit-meta-col">
                     <div class="audit-meta-top">
-                      <h3 data-i18n="scoreLabel">Security &amp; Context Health</h3>
+                      <h3 id="auditResultTitle" tabindex="-1" data-i18n="scoreLabel">Security &amp; Context Health</h3>
                       <p id="auditSummaryLine" class="muted"></p>
+                      <p id="auditProPath" class="audit-pro-path muted" hidden>
+                        <span data-i18n="auditProHint">Want runtime hooks or pre-commit checks in your project?</span>
+                        <a href="#proToolkitHeading" data-i18n="auditProLink">See what’s in Pro</a>
+                      </p>
                     </div>
                     <div id="severityPills" class="severity-pills"></div>
                   </div>
@@ -192,16 +195,19 @@
                 </div>
 
                 <div class="findings-toolbar">
-                  <h3 data-i18n="findingsHeading">Diagnostics</h3>
-                  <div class="filter-bar" role="group" aria-label="Filter diagnostics">
-                    <button type="button" class="filter-chip is-active" data-filter="all" data-i18n="filterAll">All</button>
-                    <button type="button" class="filter-chip" data-filter="security" data-i18n="filterSecurity">Security</button>
-                    <button type="button" class="filter-chip" data-filter="tokens" data-i18n="filterTokens">Tokens</button>
-                    <button type="button" class="filter-chip" data-filter="hygiene" data-i18n="filterHygiene">Hygiene</button>
+                  <div class="findings-title">
+                    <h3 id="findingsHeading" data-i18n="findingsHeading">Diagnostics</h3>
+                    <span id="findingsVisibleCount" class="findings-count" role="status"></span>
+                  </div>
+                  <div class="filter-bar" role="group" aria-label="Filter diagnostics" data-i18n-aria-label="findingsFilterLabel">
+                    <button type="button" class="filter-chip" data-filter="all" aria-pressed="true" data-i18n="filterAll">All</button>
+                    <button type="button" class="filter-chip" data-filter="security" aria-pressed="false" data-i18n="filterSecurity">Security</button>
+                    <button type="button" class="filter-chip" data-filter="tokens" aria-pressed="false" data-i18n="filterTokens">Tokens</button>
+                    <button type="button" class="filter-chip" data-filter="hygiene" aria-pressed="false" data-i18n="filterHygiene">Hygiene</button>
                   </div>
                 </div>
 
-                <div id="findingsList" class="findings-list"></div>
+                <div id="findingsList" class="findings-list" aria-labelledby="findingsHeading"></div>
               </div>
             </div>
 
@@ -214,7 +220,7 @@
                 <div id="fixChangesList" class="changes-list"></div>
                 <div class="code-viewer-box">
                   <div class="code-viewer-head">
-                    <div id="fixFileTabs" class="pane-tabs" role="group" aria-label="Fixed output files"></div>
+                    <div id="fixFileTabs" class="pane-tabs" role="group" aria-label="Fixed output files" data-i18n-aria-label="fixedFilesLabel"></div>
                     <button type="button" id="copyFixBtn" class="btn btn-ghost-sm" data-i18n="copyLabel">Copy</button>
                   </div>
                   <pre class="viewer-pre" tabindex="0"><code id="fixActiveCode"></code></pre>
@@ -234,13 +240,13 @@
                 </div>
 
                 <details class="yaml-disclosure" open>
-                  <summary data-i18n="yamlLabel">Source Spec (rulemint.yaml)</summary>
-                  <textarea id="yamlSpecEditor" class="code-editor yaml-editor" rows="8" spellcheck="false"></textarea>
+                  <summary id="yamlSourceTitle" data-i18n="yamlLabel">Source Spec (rulemint.yaml)</summary>
+                  <textarea id="yamlSpecEditor" class="code-editor yaml-editor" rows="8" spellcheck="false" aria-labelledby="yamlSourceTitle"></textarea>
                 </details>
 
                 <div class="code-viewer-box">
                   <div class="code-viewer-head">
-                    <div id="compileFileTabs" class="pane-tabs" role="group" aria-label="Compiled target files"></div>
+                    <div id="compileFileTabs" class="pane-tabs" role="group" aria-label="Compiled target files" data-i18n-aria-label="compiledFilesLabel"></div>
                     <div class="viewer-head-actions">
                       <span id="compileActiveMeta" class="muted"></span>
                       <button type="button" id="copyCompileBtn" class="btn btn-ghost-sm" data-i18n="copyLabel">Copy</button>
@@ -335,10 +341,10 @@
 
         <article class="price-card featured">
           <div class="price-card-top">
-            <h3 data-i18n="tierProTitle">RuleMint Pro</h3>
+            <h3 id="proToolkitHeading" tabindex="-1" data-i18n="tierProTitle">RuleMint Pro</h3>
             <span class="badge-accent" data-i18n="popularTag">Early Launch</span>
           </div>
-          <p class="price-figure"><span id="pricePro">$39</span> <span class="strike" id="strikePro">$49</span></p>
+          <p class="price-figure"><span id="pricePro">$39</span> <span class="strike" id="strikePro">$49</span> <span class="price-purchase-type" data-i18n="proPurchaseType">One-time purchase</span></p>
           <p class="price-desc" data-i18n="tierProDesc">Perpetual commercial kit + fail-closed runtime safety hooks</p>
           <ul class="feature-list">
             <li data-i18n="proF1">4 fail-closed runtime hooks (3 PreToolUse + 1 UserPromptSubmit)</li>
@@ -347,7 +353,7 @@
             <li data-i18n="proF4">EN/KO setup guides + commercial single-dev license &amp; support</li>
           </ul>
           <button type="button" id="buyProBtn" class="btn btn-primary full-width checkout-trigger" data-tier="pro-global" data-i18n="buyProCta">Get Pro Toolkit</button>
-          <button type="button" class="link-subbtn checkout-trigger" data-tier="pass-recurring" data-i18n="buyPassSub">Or subscribe to Monthly/Annual Policy Pass ($9/mo · $49/yr)</button>
+          <button type="button" class="link-subbtn checkout-trigger" data-tier="pass-recurring" data-i18n="buyPassSub">Optional Policy Pass · US$9/month</button>
         </article>
 
         <article class="price-card">
